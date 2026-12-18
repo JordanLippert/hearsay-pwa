@@ -100,3 +100,44 @@ test("transcribe() passes the configured language and task to the pipeline", asy
   await engine.transcribe(new Blob(["fake-audio"]));
   expect(transcribeFn.mock.calls[0][1]).toEqual({ language: "portuguese", task: "transcribe" });
 });
+
+test("concurrent load() calls share one in-flight pipeline build", async () => {
+  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const engine = new TranscriptionEngine();
+  await Promise.all([engine.load(), engine.load()]);
+  expect(pipelineFn).toHaveBeenCalledTimes(1);
+});
+
+test("a failed load() is retried on the next call instead of caching the failure", async () => {
+  pipelineFn.mockImplementationOnce(async () => {
+    throw new Error("webgpu unsupported");
+  });
+  pipelineFn.mockImplementationOnce(async () => {
+    throw new Error("network down");
+  });
+  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const engine = new TranscriptionEngine();
+  await expect(engine.load()).rejects.toBeInstanceOf(ModelLoadError);
+  await engine.load();
+  expect(await engine.transcribe(new Blob(["fake-audio"]))).toBe("adicionar três maçãs");
+});
+
+test("transcribe() before load() throws ModelLoadError", async () => {
+  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const engine = new TranscriptionEngine();
+  await expect(engine.transcribe(new Blob(["fake-audio"]))).rejects.toBeInstanceOf(ModelLoadError);
+});
+
+test("dispose() releases the pipeline and the next load() builds a new one", async () => {
+  const disposeFn = mock(async () => {});
+  const disposable = Object.assign(async () => ({ text: "" }), { dispose: disposeFn });
+  pipelineFn.mockImplementation(async () => disposable);
+  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const engine = new TranscriptionEngine();
+  await engine.load();
+  await engine.dispose();
+  expect(disposeFn).toHaveBeenCalledTimes(1);
+  await expect(engine.transcribe(new Blob(["fake-audio"]))).rejects.toBeInstanceOf(ModelLoadError);
+  await engine.load();
+  expect(pipelineFn).toHaveBeenCalledTimes(2);
+});

@@ -68,6 +68,7 @@ Se você já tem sua própria lógica de parsing de comandos e não precisa do `
 | `loadProgress` | Progresso do download/init do modelo (`{ status, progress? }`), `null` antes do primeiro `start()`. |
 | `level` | Amplitude do mic ao vivo (`0`-`1`), atualizada continuamente enquanto `"recording"` — use pra bolha/onda animada. |
 | `waveform` | Barras de tamanho fixo (`0`-`1`) resumindo a gravação inteira, setado quando `"done"`; `null` se o decode falhar (nunca bloqueia a transcrição). Quantidade de barras via opção `waveformBars` (padrão `50`). |
+| `stopReason` | Por que a gravação terminou: `"user"` (`stop()`), `"max-duration"` (ver `maxDurationMs`) ou `"silence"` (ver `silenceTimeoutMs`). `null` até a gravação parar, depois de `cancel()` e de novo no `start()`. Use para avisar o usuário, ex.: "gravação cortada em 30 s". |
 | `audioBlob` | O `Blob` gravado, no formato que o navegador gravou (`audio/webm` no Chrome, `audio/mp4` no Safari: leia `audioBlob.type`), setado quando `"done"` — a lib não controla playback; ligue num `<audio>` você mesmo se precisar. |
 
 ### Modos do `VoiceButton`
@@ -88,8 +89,9 @@ Em tela de toque ele vem com `touch-action: none`, `user-select: none` (e `-webk
 | `intents` | `IntentDefinition[]`. Pode mudar entre renders; o valor mais recente vale para o próximo reconhecimento. |
 | `model`, `language` | Id do modelo Whisper e idioma falado (o Whisper não detecta sozinho). |
 | `waveformBars` | Quantidade de barras de `waveform` (padrão `50`). |
+| `maxDurationMs` | A gravação para sozinha depois desse tempo, contado de quando o microfone abre, e é transcrita como se `stop()` tivesse sido chamado, com `stopReason: "max-duration"`. Padrão `30000`: o Whisper só ouve os primeiros 30 s de áudio, então o resto seria cortado sem aviso. `Infinity` desliga o limite. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/pt-BR/docs/Web/API/MediaTrackConstraints) do microfone. Por padrão o microfone abre com `echoCancellation`, `noiseSuppression` e `autoGainControl` ligados e `channelCount: 1`; esta opção substitui esses padrões por inteiro (ex.: só `{ deviceId: "..." }` desliga todos). Comparado por valor, então objeto inline funciona; um valor diferente cria uma sessão nova. Ignorado quando `recorder` é passado. O `AudioRecorder` também aceita: `new AudioRecorder({ audioConstraints })`. |
-| `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos, por exemplo para compartilhar um modelo carregado entre componentes. Passe instâncias estáveis: mudar `model`, `language`, `waveformBars` ou qualquer um destes cria uma sessão nova. |
+| `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos, por exemplo para compartilhar um modelo carregado entre componentes. Passe instâncias estáveis: no `useVoiceCommand`, mudar qualquer opção que não seja `intents` cria uma sessão nova. |
 
 ## Sem React: `VoiceSession`
 

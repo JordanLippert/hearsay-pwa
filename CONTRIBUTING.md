@@ -38,6 +38,54 @@ the result in the PR description (pass/fail, and what you observed) — since
 CI can't verify this for you reliably, that note is the actual verification
 record.
 
+## Testing on a phone
+
+Touch gestures, iOS audio formats and mobile mics can't be checked in desktop
+Chrome. Run the demo on a real phone when a change touches `VoiceButton`,
+`AudioRecorder` or the demo itself.
+
+### Android over USB (main test device)
+
+`localhost` is a secure context, so over USB the mic works without HTTPS.
+
+1. On the phone, enable developer options and USB debugging. On Xiaomi
+   (MIUI/HyperOS): tap **OS version** seven times in **Settings › About
+   phone**, then turn on **Settings › Additional settings › Developer options ›
+   USB debugging**.
+2. Plug the phone in and accept the "Allow USB debugging?" prompt. `adb
+   devices` should list it as `device`. `adb` ships with the Android SDK
+   platform-tools (on Windows, usually
+   `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`).
+3. Start the demo: `bun run --cwd e2e/demo dev`.
+4. Forward the phone's port 5173 to this machine: `adb reverse tcp:5173 tcp:5173`.
+5. Open `http://localhost:5173` in Chrome on the phone.
+6. For the console and DevTools, open `chrome://inspect/#devices` in desktop
+   Chrome and click **inspect** under the phone's tab.
+
+### iPhone over Wi-Fi (optional)
+
+Off `localhost` the mic needs HTTPS, and Windows has no Safari inspector, so a
+flag serves the demo over HTTPS and prints the page's console in the terminal:
+
+1. Put the phone and this machine on the same network.
+2. Start the demo with `bun run --cwd e2e/demo dev:device`. It serves HTTPS with a
+   self-signed certificate on every network interface and prints the
+   `Network` URLs. Windows may ask to let Bun through the firewall on private
+   networks.
+3. Open the `Network` URL in Safari and accept the certificate warning
+   (**Show Details › visit this website**).
+4. The page's `console.log`/`warn`/`error` calls and uncaught errors show up in
+   the terminal as `[page <level>] ...`. A screen recording is a good backup.
+
+### What to check
+
+- `press-drag-lock`: holding the button and dragging up locks the recording
+  without scrolling the page.
+- A long press on the button shows no text selection or callout menu.
+- The level meter moves while speaking, and a spoken command is transcribed
+  and matched.
+- On iPhone, the recording's `audioBlob.type` is `audio/mp4`.
+
 ## Commit messages
 
 This repo uses [Conventional Commits](https://www.conventionalcommits.org/)

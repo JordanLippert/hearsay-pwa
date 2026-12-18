@@ -110,3 +110,17 @@ test("an inline audioConstraints object does not replace the session on every re
   expect(result.current.status).toBe("recording");
   expect(adapters.recorder.cancel).not.toHaveBeenCalled();
 });
+
+test("preload: true loads the model as soon as the session exists", async () => {
+  const adapters = createAdapters();
+  renderHook(() => useVoiceCommand({ intents: INTENTS, ...adapters, preload: true }));
+  await act(async () => {});
+  expect(adapters.transcriber.load).toHaveBeenCalledTimes(1);
+});
+
+test("without preload, nothing loads before start()", async () => {
+  const adapters = createAdapters();
+  renderHook(() => useVoiceCommand({ intents: INTENTS, ...adapters }));
+  await act(async () => {});
+  expect(adapters.transcriber.load).not.toHaveBeenCalled();
+});

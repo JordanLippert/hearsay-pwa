@@ -65,7 +65,7 @@ Se você já tem sua própria lógica de parsing de comandos e não precisa do `
 | `status` | Ver [Valores de status](#valores-de-status). |
 | `result` | `VoiceResult` do `CommandMatcher` quando `status` é `"done"`. |
 | `error` | `MicPermissionError \| ModelLoadError \| Error \| null`. |
-| `loadProgress` | Progresso do download/init do modelo (`{ status, progress? }`), `null` antes do primeiro `start()`. |
+| `loadProgress` | Progresso do download/init do modelo (`{ status, progress? }`), `null` antes do primeiro `start()` ou preload. |
 | `level` | Amplitude do mic ao vivo (`0`-`1`), atualizada continuamente enquanto `"recording"` — use pra bolha/onda animada. |
 | `waveform` | Barras de tamanho fixo (`0`-`1`) resumindo a gravação inteira, setado quando `"done"`; `null` se o decode falhar (nunca bloqueia a transcrição). Quantidade de barras via opção `waveformBars` (padrão `50`). |
 | `stopReason` | Por que a gravação terminou: `"user"` (`stop()`), `"max-duration"` (ver `maxDurationMs`) ou `"silence"` (ver `silenceTimeoutMs`). `null` até a gravação parar, depois de `cancel()` e de novo no `start()`. Use para avisar o usuário, ex.: "gravação cortada em 30 s". |
@@ -82,13 +82,14 @@ Em tela de toque ele vem com `touch-action: none`, `user-select: none` (e `-webk
 
 ### Opções
 
-`useVoiceCommand` recebe as mesmas opções que `VoiceSession`:
+`useVoiceCommand` recebe as mesmas opções que `VoiceSession`, mais `preload`:
 
 | Opção | Descrição |
 |---|---|
 | `intents` | `IntentDefinition[]`. Pode mudar entre renders; o valor mais recente vale para o próximo reconhecimento. |
 | `model`, `language` | Id do modelo Whisper e idioma falado (o Whisper não detecta sozinho). |
 | `waveformBars` | Quantidade de barras de `waveform` (padrão `50`). |
+| `preload` | Só no hook. `true` começa a carregar o modelo assim que o componente monta, para o primeiro `start()` começar mais rápido (ver [Carregando o modelo antes](#carregando-o-modelo-antes)). Padrão `false`. |
 | `maxDurationMs` | A gravação para sozinha depois desse tempo, contado de quando o microfone abre, e é transcrita como se `stop()` tivesse sido chamado, com `stopReason: "max-duration"`. Padrão `30000`: o Whisper só ouve os primeiros 30 s de áudio, então o resto seria cortado sem aviso. `Infinity` desliga o limite. |
 | `silenceTimeoutMs` | Modo mãos-livres, desligado por padrão: depois que o usuário falou, a gravação para sozinha após esse tanto de ms abaixo de `silenceThreshold`, com `stopReason: "silence"`. Silêncio antes da primeira palavra nunca para a gravação, então quem demora a começar não é cortado. |
 | `silenceThreshold` | Nível do microfone (`0`-`1`) acima do qual o usuário conta como falando. Padrão `0.02`: no demo, o silêncio mediu 0,005-0,011 e a fala 0,03-0,4. Aumente em lugares barulhentos. |
@@ -118,6 +119,28 @@ function HandsFree({ intents }: { intents: IntentDefinition[] }) {
 ```
 
 A parada por silêncio lê o nível do microfone que o `AudioRecorder` reporta via Web Audio. Onde isso não está disponível o nível fica em 0, nada conta como fala, e só o `maxDurationMs` encerra a gravação.
+
+### Carregando o modelo antes
+
+O primeiro `start()` espera o modelo, o que pode levar um minuto numa conexão lenta. Comece esse carregamento antes, para o usuário não esperar quando apertar o botão pela primeira vez:
+
+- **Quando a tela de voz abre**: passe `preload: true` para o `useVoiceCommand`, ou chame `session.preload()`. O progresso aparece em `loadProgress` enquanto o status continua `"idle"`, um `start()` feito nesse meio-tempo espera o mesmo carregamento, e um carregamento que falha preenche `error` e é tentado de novo pelo próximo `start()`.
+- **Na abertura do app, ainda sem UI de voz**: carregue um `TranscriptionEngine` com o mesmo `model`. Os modelos carregados são compartilhados por todo engine da página, então as sessões criadas depois já o encontram pronto:
+
+  ```ts
+  import { TranscriptionEngine } from "hearsay-pwa";
+
+  // Mesmo id de modelo das suas sessões (o padrão é onnx-community/whisper-tiny).
+  void new TranscriptionEngine().load();
+  ```
+
+Depois de baixados, os arquivos do modelo ficam no [Cache Storage](https://developer.mozilla.org/pt-BR/docs/Web/API/Cache) do navegador, então as próximas visitas os leem do disco. Mesmo assim o navegador pode removê-los quando falta espaço. Para pedir que ele os mantenha, solicite armazenamento persistente pelo seu app, num momento que faça sentido para o usuário (alguns navegadores mostram um aviso; o hearsay-pwa nunca chama isso por você):
+
+```ts
+if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
+  await navigator.storage.persist(); // resolve para true se o navegador aceitou
+}
+```
 
 ## Sem React: `VoiceSession`
 

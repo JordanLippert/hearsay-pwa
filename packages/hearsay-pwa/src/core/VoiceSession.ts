@@ -124,6 +124,8 @@ export class VoiceSession {
   // The status is already "recording" while the recorder opens the mic (the permission
   // prompt may be showing), but there is nothing to stop yet.
   private micOpening = false;
+  // The model load in flight, shared by preload() and start() so they never load twice.
+  private loading: Promise<void> | null = null;
   private intents: IntentDefinition[];
   // Compiled lazily on the next match, so setIntents() on every render stays cheap.
   private matcher: CommandMatcher | null = null;
@@ -167,9 +169,25 @@ export class VoiceSession {
     this.matcher = null;
   }
 
+  /**
+   * Starts loading the model without recording, so the first `start()` begins sooner:
+   * call it when a voice screen opens. Progress shows up in `loadProgress` and the status
+   * stays `"idle"`. A `start()` made meanwhile waits for this same load. A failure sets
+   * `error` (the returned promise never rejects) and the next `start()` tries again.
+   */
+  async preload(): Promise<void> {
+    if (this.disposed) return;
+    if (this.isIdle()) this.update({ error: null });
+    try {
+      await this.loadModel();
+    } catch (err) {
+      // A start() waiting on the same load reports the failure itself.
+      if (this.isIdle()) this.fail(err);
+    }
+  }
+
   async start(): Promise<void> {
-    const { status } = this.state;
-    if (this.disposed || (status !== "idle" && status !== "done")) return;
+    if (this.disposed || !this.isIdle()) return;
     const attempt = ++this.attempt;
     this.update({
       status: "loading-model",
@@ -180,7 +198,7 @@ export class VoiceSession {
       stopReason: null,
     });
     try {
-      await this.transcriber.load((loadProgress) => this.update({ loadProgress }));
+      await this.loadModel();
       if (attempt !== this.attempt) return;
 
       this.update({ status: "recording" });
@@ -275,6 +293,21 @@ export class VoiceSession {
     this.recorder.cancel();
     this.disposed = true;
     this.listeners.clear();
+  }
+
+  // Nothing is loading, recording or transcribing for an attempt: start() may begin one.
+  private isIdle(): boolean {
+    const { status } = this.state;
+    return status === "idle" || status === "done";
+  }
+
+  private loadModel(): Promise<void> {
+    this.loading ??= this.transcriber
+      .load((loadProgress) => this.update({ loadProgress }))
+      .finally(() => {
+        this.loading = null;
+      });
+    return this.loading;
   }
 
   private abandon(): void {

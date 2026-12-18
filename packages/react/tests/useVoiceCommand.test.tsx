@@ -77,3 +77,21 @@ test("works under StrictMode's mount, unmount, mount sequence", async () => {
 
   expect(result.current.status).toBe("done");
 });
+
+test("intents passed after the first render are used for matching", async () => {
+  const adapters = createAdapters();
+  const { result, rerender } = renderHook(
+    ({ intents }) => useVoiceCommand({ intents, ...adapters }),
+    { initialProps: { intents: [{ intent: "remove_item", patterns: ["remover {item}"] }] } },
+  );
+  rerender({ intents: INTENTS });
+
+  await act(async () => {
+    await result.current.start();
+  });
+  await act(async () => {
+    await result.current.stop();
+  });
+
+  expect(result.current.result).toMatchObject({ status: "matched", intent: "add_item" });
+});

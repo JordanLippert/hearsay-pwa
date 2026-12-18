@@ -23,7 +23,10 @@ export interface VoiceSessionState {
   readonly waveform: number[] | null;
   /** The recorded audio, set as soon as the recording stops. */
   readonly audioBlob: Blob | null;
-  /** Why the recording ended. `null` until it does, after `cancel()`, and once `start()` is called again. */
+  /**
+   * Why the recording ended. `null` until it does, after `cancel()`, and once `start()`
+   * is called again. Kept if the transcription then fails.
+   */
   readonly stopReason: StopReason | null;
 }
 
@@ -95,7 +98,8 @@ const INITIAL_STATE: VoiceSessionState = Object.freeze({
  * - `start()` does nothing unless the status is `"idle"` or `"done"`. The first call
  *   loads the model (`"loading-model"`) before the mic opens.
  * - `stop()` or `cancel()` during `"loading-model"` abandons the attempt: the status goes
- *   back to `"idle"`, a `console.warn` is logged, and the mic never opens.
+ *   back to `"idle"`, a `console.warn` is logged, and the mic never opens. So does
+ *   `stop()` while the mic is still opening: it closes as soon as it opens.
  * - `cancel()` also discards a recording or transcription in progress.
  * - `dispose()` releases the mic, drops all listeners and turns every later call into a
  *   no-op. It does not free the model: call the transcriber's own `dispose()` for that.
@@ -116,6 +120,9 @@ export class VoiceSession {
   private silenceTimer: ReturnType<typeof setTimeout> | null = null;
   // Whether the current recording has been above silenceThreshold yet.
   private heardSpeech = false;
+  // The status is already "recording" while the recorder opens the mic (the permission
+  // prompt may be showing), but there is nothing to stop yet.
+  private micOpening = false;
   private intents: IntentDefinition[];
   // Compiled lazily on the next match, so setIntents() on every render stays cheap.
   private matcher: CommandMatcher | null = null;
@@ -177,19 +184,22 @@ export class VoiceSession {
 
       this.update({ status: "recording" });
       this.heardSpeech = false;
-      await this.recorder.start((level) => {
-        if (attempt !== this.attempt || this.state.status !== "recording") return;
-        this.update({ level });
-        this.trackSilence(level);
-      });
-      // Cancelled or disposed while the mic permission prompt was still open: the mic
-      // opened for an attempt nobody wants anymore.
+      this.micOpening = true;
+      try {
+        await this.recorder.start((level) => {
+          if (attempt !== this.attempt || this.state.status !== "recording") return;
+          this.update({ level });
+          this.trackSilence(level);
+        });
+      } finally {
+        if (attempt === this.attempt) this.micOpening = false;
+      }
+      // Stopped, cancelled or disposed while the mic permission prompt was still open:
+      // the mic opened for an attempt nobody wants anymore.
       if (attempt !== this.attempt) {
         this.recorder.cancel();
         return;
       }
-      // Stopped while the mic was opening: nothing left to time.
-      if (this.state.status !== "recording") return;
       if (Number.isFinite(this.maxDurationMs)) {
         this.maxDurationTimer = setTimeout(() => void this.finish("max-duration"), this.maxDurationMs);
       }
@@ -208,13 +218,20 @@ export class VoiceSession {
       this.abandon();
       return;
     }
+    if (this.micOpening) {
+      console.warn(
+        "VoiceSession: stop() called before the microphone opened -- nothing was recorded, and the mic will close as soon as it opens.",
+      );
+      this.abandon();
+      return;
+    }
     await this.finish("user");
   }
 
   // Ends the recording and runs it through transcription, waveform and matching:
   // stop(), or an automatic stop. Does nothing unless a recording is in progress.
   private async finish(stopReason: StopReason): Promise<void> {
-    if (this.disposed || this.state.status !== "recording") return;
+    if (this.disposed || this.state.status !== "recording" || this.micOpening) return;
     this.clearTimers();
     const attempt = this.attempt;
     this.update({ status: "transcribing", level: 0, stopReason });
@@ -261,6 +278,7 @@ export class VoiceSession {
 
   private abandon(): void {
     this.clearTimers();
+    this.micOpening = false;
     this.attempt++;
     this.recorder.cancel();
     this.update({ status: "idle", level: 0, stopReason: null });

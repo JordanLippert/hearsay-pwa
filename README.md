@@ -6,7 +6,7 @@ Client-side, cross-browser speech-to-text and voice-command matching for PWAs �
 
 ## Packages
 
-- `@hearsay-pwa/core` — framework-agnostic recorder, Whisper transcription engine, command matcher.
+- `@hearsay-pwa/core` — framework-agnostic `VoiceSession` (the whole record → transcribe → match loop), plus the recorder, Whisper transcription engine and command matcher it is built from.
 - `@hearsay-pwa/react` — `useVoiceCommand` hook + headless `<VoiceButton />`.
 
 ## Quickstart (React)
@@ -36,7 +36,7 @@ function ShoppingList() {
 
 ### Status values
 
-`status` is one of `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. The first call to `start()` downloads/initializes the model (can take 10–60s+ on a cold cache) before the microphone ever opens — `"loading-model"` covers that window so the UI can show a distinct state instead of a false "recording". Calling `stop()`/`cancel()` during `"loading-model"` is safe: it logs a `console.warn` and guarantees the mic is never opened once loading finishes.
+`status` is one of `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. The first call to `start()` downloads/initializes the model (can take 10–60s+ on a cold cache) before the microphone ever opens — `"loading-model"` covers that window so the UI can show a distinct state instead of a false "recording". Calling `stop()`/`cancel()` during `"loading-model"` is safe: status goes back to `"idle"` right away, a `console.warn` is logged, and the mic is never opened once loading finishes. `cancel()` also discards a recording or transcription in progress.
 
 ### Just the transcribed text, no intent matching
 
@@ -63,6 +63,43 @@ If you already have your own command-parsing logic and don't need `CommandMatche
 
 - `mode="press-release"` — `onStart`/`onStop` fire on press/release.
 - `mode="press-drag-lock"` — dragging the pointer up past `lockThreshold` px (default `80`) locks the recording on release; `onLockChange?.(true)` fires once, and the consumer's own lock-region UI is responsible for calling `stop()` to end it (there's no built-in unlock path).
+
+### Options
+
+`useVoiceCommand` takes the same options as `VoiceSession`:
+
+| Option | Description |
+|---|---|
+| `intents` | `IntentDefinition[]`. Can change between renders; the latest value is used for the next match. |
+| `model`, `language` | Whisper model id and spoken language (Whisper does not auto-detect it). |
+| `waveformBars` | Bar count of `waveform` (default `50`). |
+| `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform`, e.g. to share one loaded model between components. Pass stable instances: changing `model`, `language`, `waveformBars` or any of these creates a new session. |
+
+## Without React: `VoiceSession`
+
+`@hearsay-pwa/core` exposes the same lifecycle as a framework-agnostic object, so Vue, Svelte or plain DOM code can use it directly:
+
+```ts
+import { VoiceSession } from "@hearsay-pwa/core";
+
+const session = new VoiceSession({
+  language: "portuguese",
+  intents: [{ intent: "add_item", patterns: ["adicionar {item}"] }],
+});
+
+session.subscribe(() => {
+  const { status, result, error, level } = session.getState();
+  render(status, result, error, level);
+});
+
+button.onpointerdown = () => session.start();
+button.onpointerup = () => session.stop();
+
+// When the UI goes away: releases the mic and drops listeners.
+session.dispose();
+```
+
+`getState()` returns the fields listed in [`useVoiceCommand` return values](#usevoicecommand-return-values) (everything except the three methods), as a new object on every change. `dispose()` does not free the model; call `dispose()` on your own `TranscriptionEngine` for that.
 
 ## Installing (no npm registry yet)
 

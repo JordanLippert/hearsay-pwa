@@ -6,7 +6,7 @@ Reconhecimento de voz e correspondência de comandos de voz 100% client-side par
 
 ## Pacotes
 
-- `@hearsay-pwa/core` — gravador agnóstico de framework, motor de transcrição Whisper, matcher de comandos.
+- `@hearsay-pwa/core` — `VoiceSession` agnóstica de framework (o ciclo inteiro gravar → transcrever → reconhecer), mais o gravador, o motor de transcrição Whisper e o matcher de comandos que ela usa.
 - `@hearsay-pwa/react` — hook `useVoiceCommand` + `<VoiceButton />` headless.
 
 ## Início rápido (React)
@@ -36,7 +36,7 @@ function ShoppingList() {
 
 ### Valores de status
 
-`status` é um de `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. A primeira chamada de `start()` baixa/inicializa o modelo (pode levar 10–60s+ com cache frio) antes do microfone abrir — `"loading-model"` cobre essa janela pra UI mostrar um estado distinto em vez de um falso "gravando". Chamar `stop()`/`cancel()` durante `"loading-model"` é seguro: loga um `console.warn` e garante que o mic nunca abre depois que o carregamento termina.
+`status` é um de `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. A primeira chamada de `start()` baixa/inicializa o modelo (pode levar 10–60s+ com cache frio) antes do microfone abrir — `"loading-model"` cobre essa janela pra UI mostrar um estado distinto em vez de um falso "gravando". Chamar `stop()`/`cancel()` durante `"loading-model"` é seguro: o status volta para `"idle"` na hora, um `console.warn` é logado e o mic nunca abre depois que o carregamento termina. `cancel()` também descarta uma gravação ou transcrição em andamento.
 
 ### Só o texto transcrito, sem correspondência de intents
 
@@ -63,6 +63,43 @@ Se você já tem sua própria lógica de parsing de comandos e não precisa do `
 
 - `mode="press-release"` — `onStart`/`onStop` disparam no press/release.
 - `mode="press-drag-lock"` — arrastar o ponteiro pra cima passando `lockThreshold` px (padrão `80`) trava a gravação ao soltar; `onLockChange?.(true)` dispara uma vez, e a UI de região de trava do próprio consumidor fica responsável por chamar `stop()` pra encerrar (não tem caminho de destravar embutido).
+
+### Opções
+
+`useVoiceCommand` recebe as mesmas opções que `VoiceSession`:
+
+| Opção | Descrição |
+|---|---|
+| `intents` | `IntentDefinition[]`. Pode mudar entre renders; o valor mais recente vale para o próximo reconhecimento. |
+| `model`, `language` | Id do modelo Whisper e idioma falado (o Whisper não detecta sozinho). |
+| `waveformBars` | Quantidade de barras de `waveform` (padrão `50`). |
+| `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos, por exemplo para compartilhar um modelo carregado entre componentes. Passe instâncias estáveis: mudar `model`, `language`, `waveformBars` ou qualquer um destes cria uma sessão nova. |
+
+## Sem React: `VoiceSession`
+
+O `@hearsay-pwa/core` expõe o mesmo ciclo como um objeto agnóstico de framework, então Vue, Svelte ou DOM puro podem usá-lo direto:
+
+```ts
+import { VoiceSession } from "@hearsay-pwa/core";
+
+const session = new VoiceSession({
+  language: "portuguese",
+  intents: [{ intent: "add_item", patterns: ["adicionar {item}"] }],
+});
+
+session.subscribe(() => {
+  const { status, result, error, level } = session.getState();
+  render(status, result, error, level);
+});
+
+button.onpointerdown = () => session.start();
+button.onpointerup = () => session.stop();
+
+// Quando a UI sair de cena: libera o mic e remove os listeners.
+session.dispose();
+```
+
+`getState()` devolve os campos listados em [Retorno de `useVoiceCommand`](#retorno-de-usevoicecommand) (tudo menos os três métodos), como um objeto novo a cada mudança. `dispose()` não libera o modelo; chame `dispose()` no seu próprio `TranscriptionEngine` para isso.
 
 ## Instalação (ainda sem registro no npm)
 

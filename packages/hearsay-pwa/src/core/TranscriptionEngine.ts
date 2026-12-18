@@ -1,4 +1,4 @@
-// packages/core/src/TranscriptionEngine.ts
+// packages/hearsay-pwa/src/core/TranscriptionEngine.ts
 import { pipeline, read_audio } from "@huggingface/transformers";
 import { ModelLoadError } from "./errors";
 

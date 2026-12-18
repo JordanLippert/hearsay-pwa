@@ -1,6 +1,6 @@
-// packages/core/tests/AudioRecorder.test.ts
+// packages/hearsay-pwa/tests/core/AudioRecorder.test.ts
 import { test, expect, beforeEach, afterAll, spyOn } from "bun:test";
-import { MicPermissionError } from "../src/errors";
+import { MicPermissionError } from "../../src/core/errors";
 
 // Bun runs all test files in one process, so globalThis mutations below would
 // otherwise leak into files that run after this one (e.g. React component
@@ -69,7 +69,7 @@ function installFakes(getUserMediaImpl: () => Promise<unknown>) {
     setTimeout(() => cb(0), 0) as unknown as number;
   (globalThis as any).cancelAnimationFrame = (id: number) => clearTimeout(id);
   // Use defineProperty instead of direct assignment: once happy-dom's global
-  // preload (packages/react/happydom.setup.ts, wired via the root bunfig.toml
+  // preload (packages/hearsay-pwa/tests/setup/happydom.ts, wired via the root bunfig.toml
   // for React component tests) registers a getter-only `navigator` on
   // globalThis, a plain `globalThis.navigator = ...` throws
   // "Attempted to assign to readonly property". defineProperty with
@@ -114,14 +114,14 @@ beforeEach(() => {
 });
 
 test("start() requests mic and begins recording", async () => {
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   await recorder.start();
   expect(FakeMediaRecorder.instances[0].state).toBe("recording");
 });
 
 test("stop() returns the recorded audio blob", async () => {
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   await recorder.start();
   const blob = await recorder.stop();
@@ -132,13 +132,13 @@ test("start() throws MicPermissionError when getUserMedia rejects", async () => 
   installFakes(async () => {
     throw new DOMException("denied", "NotAllowedError");
   });
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   await expect(recorder.start()).rejects.toBeInstanceOf(MicPermissionError);
 });
 
 test("cancel() discards the recording without returning a blob", async () => {
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   await recorder.start();
   recorder.cancel();
@@ -146,7 +146,7 @@ test("cancel() discards the recording without returning a blob", async () => {
 });
 
 test("start() throws when called again while already recording", async () => {
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   await recorder.start();
   await expect(recorder.start()).rejects.toThrow(
@@ -155,7 +155,7 @@ test("start() throws when called again while already recording", async () => {
 });
 
 test("onLevel is called with amplitude values while recording", async () => {
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   const levels: number[] = [];
   await recorder.start((level: number) => levels.push(level));
@@ -177,7 +177,7 @@ test("a level-monitoring setup failure logs a warning and does not prevent start
   };
   const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
 
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   await recorder.start(() => {});
 
@@ -197,7 +197,7 @@ test("a failure after the AudioContext is constructed still closes it immediatel
   (globalThis as any).AudioContext = PartiallyBrokenAudioContext;
   const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
 
-  const { AudioRecorder } = await import(`../src/AudioRecorder?t=${Date.now()}`);
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
   const recorder = new AudioRecorder();
   await recorder.start(() => {});
 

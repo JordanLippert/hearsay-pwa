@@ -29,7 +29,7 @@ It's also **not** a required status check for merging (only `unit` is), for
 the same reason.
 
 **If your PR touches the voice/transcription pipeline** (anything under
-`packages/core/src/TranscriptionEngine.ts`, `packages/react/`, or
+`packages/hearsay-pwa/src/core/TranscriptionEngine.ts`, `packages/hearsay-pwa/src/react/`, or
 `e2e/demo/`), run `bun run test:e2e` locally before opening the PR, and note
 the result in the PR description (pass/fail, and what you observed) — since
 CI can't verify this for you reliably, that note is the actual verification

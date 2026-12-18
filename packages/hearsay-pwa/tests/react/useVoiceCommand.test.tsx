@@ -1,12 +1,12 @@
-// packages/react/tests/useVoiceCommand.test.tsx
-// The session lifecycle itself is covered by packages/core/tests/VoiceSession.test.ts;
+// packages/hearsay-pwa/tests/react/useVoiceCommand.test.tsx
+// The session lifecycle itself is covered by packages/hearsay-pwa/tests/core/VoiceSession.test.ts;
 // these tests only cover the React binding: state flowing into renders, and the
 // session being created and disposed with the component.
 import { test, expect, mock, afterEach } from "bun:test";
 import { StrictMode } from "react";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import type { Recorder, Transcriber } from "@hearsay-pwa/core";
-import { useVoiceCommand } from "../src/useVoiceCommand";
+import type { Recorder, Transcriber } from "../../src/core/index";
+import { useVoiceCommand } from "../../src/react/useVoiceCommand";
 
 afterEach(() => {
   cleanup();

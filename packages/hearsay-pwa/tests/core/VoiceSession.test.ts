@@ -1,6 +1,6 @@
 import { test, expect, mock, spyOn, afterEach } from "bun:test";
-import { VoiceSession, type VoiceSessionOptions } from "../src/VoiceSession";
-import type { ModelLoadProgress } from "../src/TranscriptionEngine";
+import { VoiceSession, type VoiceSessionOptions } from "../../src/core/VoiceSession";
+import type { ModelLoadProgress } from "../../src/core/TranscriptionEngine";
 
 const INTENTS = [{ intent: "add_item", patterns: ["adicionar {item}"] }];
 

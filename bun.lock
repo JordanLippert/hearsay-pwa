@@ -16,10 +16,10 @@
       },
     },
     "e2e/demo": {
-      "name": "@hearsay-pwa/e2e-demo",
+      "name": "hearsay-pwa-e2e-demo",
       "version": "0.0.0",
       "dependencies": {
-        "@hearsay-pwa/react": "workspace:*",
+        "hearsay-pwa": "workspace:*",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
       },
@@ -28,18 +28,11 @@
         "vite": "^6.4.6",
       },
     },
-    "packages/core": {
-      "name": "@hearsay-pwa/core",
+    "packages/hearsay-pwa": {
+      "name": "hearsay-pwa",
       "version": "0.1.0",
       "dependencies": {
         "@huggingface/transformers": "^4.3.2",
-      },
-    },
-    "packages/react": {
-      "name": "@hearsay-pwa/react",
-      "version": "0.1.0",
-      "dependencies": {
-        "@hearsay-pwa/core": "workspace:*",
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "^20.14.6",
@@ -53,6 +46,9 @@
       "peerDependencies": {
         "react": "^18.0.0 || ^19.0.0",
       },
+      "optionalPeers": [
+        "react",
+      ],
     },
   },
   "packages": {
@@ -153,12 +149,6 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
 
     "@happy-dom/global-registrator": ["@happy-dom/global-registrator@20.14.6", "", { "dependencies": { "@types/node": ">=20.0.0", "happy-dom": "^20.14.6" } }, "sha512-Xd2FwCdm0cAZ+EG0upp69tpxBT9jtvVxaZv1lnbgWsNaZyEuPs0PojYgvCmtQ1RRdRCYCyWTeLjn3Z0aSxDchA=="],
-
-    "@hearsay-pwa/core": ["@hearsay-pwa/core@workspace:packages/core"],
-
-    "@hearsay-pwa/e2e-demo": ["@hearsay-pwa/e2e-demo@workspace:e2e/demo"],
-
-    "@hearsay-pwa/react": ["@hearsay-pwa/react@workspace:packages/react"],
 
     "@huggingface/jinja": ["@huggingface/jinja@0.5.13", "", {}, "sha512-jM17MqFily1iyT/1LD3r5w8/CZiyapVB0+7vOw48PfVtzyKsXStmHE4jVTyDAD05Tqv3un1xrS9ILUU1ugQAYQ=="],
 
@@ -601,6 +591,10 @@
     "has-flag": ["has-flag@4.0.0", "", {}, "sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ=="],
 
     "has-property-descriptors": ["has-property-descriptors@1.0.2", "", { "dependencies": { "es-define-property": "^1.0.0" } }, "sha512-55JNKuIW+vq4Ke1BjOTjM2YctQIvCT7GFzHwmfZPGo5wnrgkid0YQtnAleFSqumZm4az3n2BS+erby5ipJdgrg=="],
+
+    "hearsay-pwa": ["hearsay-pwa@workspace:packages/hearsay-pwa"],
+
+    "hearsay-pwa-e2e-demo": ["hearsay-pwa-e2e-demo@workspace:e2e/demo"],
 
     "highlight.js": ["highlight.js@10.7.3", "", {}, "sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A=="],
 

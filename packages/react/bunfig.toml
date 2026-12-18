@@ -1,2 +1,0 @@
-[test]
-preload = ["../core/tests/mock-transformers.setup.ts", "./happydom.setup.ts"]

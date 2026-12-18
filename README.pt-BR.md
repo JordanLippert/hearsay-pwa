@@ -4,16 +4,17 @@
 
 Reconhecimento de voz e correspondência de comandos de voz 100% client-side para PWAs — sem depender da API nativa `SpeechRecognition`, funciona igual no Safari iOS, Chrome Android e desktop.
 
-## Pacotes
+## Pacote
 
-- `@hearsay-pwa/core` — `VoiceSession` agnóstica de framework (o ciclo inteiro gravar → transcrever → reconhecer), mais o gravador, o motor de transcrição Whisper e o matcher de comandos que ela usa.
-- `@hearsay-pwa/react` — hook `useVoiceCommand` + `<VoiceButton />` headless.
+Um pacote só, `hearsay-pwa`, com duas entradas:
+
+- `hearsay-pwa` — `VoiceSession` agnóstica de framework (o ciclo inteiro gravar → transcrever → reconhecer), mais o gravador, o motor de transcrição Whisper e o matcher de comandos que ela usa.
+- `hearsay-pwa/react` — hook `useVoiceCommand` + `<VoiceButton />` headless. React é peer dependency opcional: apps que não usam essa entrada não precisam dele.
 
 ## Início rápido (React)
 
 ```tsx
-import { useVoiceCommand } from "@hearsay-pwa/react";
-import { VoiceButton } from "@hearsay-pwa/react";
+import { useVoiceCommand, VoiceButton } from "hearsay-pwa/react";
 
 function ShoppingList() {
   const { start, stop, status, result, error } = useVoiceCommand({
@@ -77,10 +78,10 @@ Se você já tem sua própria lógica de parsing de comandos e não precisa do `
 
 ## Sem React: `VoiceSession`
 
-O `@hearsay-pwa/core` expõe o mesmo ciclo como um objeto agnóstico de framework, então Vue, Svelte ou DOM puro podem usá-lo direto:
+A entrada `hearsay-pwa` expõe o mesmo ciclo como um objeto agnóstico de framework, então Vue, Svelte ou DOM puro podem usá-lo direto:
 
 ```ts
-import { VoiceSession } from "@hearsay-pwa/core";
+import { VoiceSession } from "hearsay-pwa";
 
 const session = new VoiceSession({
   language: "portuguese",
@@ -103,12 +104,9 @@ session.dispose();
 
 ## Instalação (ainda sem registro no npm)
 
-Esse monorepo não é publicado no npm — releases são só tags do git + GitHub Releases (ver [CONTRIBUTING.md](CONTRIBUTING.md)). Duas consequências pra consumir de outro projeto:
+O pacote ainda não é publicado no npm — releases são só tags do git + GitHub Releases (ver [CONTRIBUTING.md](CONTRIBUTING.md)). `bun add github:JordanLippert/hearsay-pwa` (ou equivalente npm/yarn/pnpm) não funciona: instaladores de Git sempre puxam o `package.json` da **raiz do repo**, que é `private` e não é um pacote utilizável sozinho — não existe como apontar pra subpasta `packages/hearsay-pwa`.
 
-- `bun add github:JordanLippert/hearsay-pwa` (ou equivalente npm/yarn/pnpm) não funciona: instaladores de Git sempre puxam o `package.json` da **raiz do repo**, que é `private` e não é um pacote utilizável sozinho — não existe como apontar pra uma subpasta tipo `packages/react`.
-- A dependência de `@hearsay-pwa/react` em `@hearsay-pwa/core` é declarada como `workspace:*`, que só resolve dentro de um workspace de verdade — não como dependência instalada avulsa num projeto qualquer.
-
-O jeito suportado de consumir (testado e confirmado funcionando com Bun): clone esse repo como sibling/submodule do seu projeto, e adicione o `packages/*` dele no **seu próprio** array `workspaces`, pra virarem membros reais do seu workspace Bun.
+O jeito suportado de consumir (testado e confirmado funcionando com Bun): clone esse repo como sibling/submodule do seu projeto, e adicione o `packages/*` dele no **seu próprio** array `workspaces`, pra `hearsay-pwa` virar membro real do seu workspace Bun.
 
 ```jsonc
 // seu-app/package.json (raiz)
@@ -126,11 +124,11 @@ git submodule add https://github.com/JordanLippert/hearsay-pwa.git vendor/hearsa
 ```jsonc
 // app/package.json
 {
-  "dependencies": { "@hearsay-pwa/react": "workspace:*" }
+  "dependencies": { "hearsay-pwa": "workspace:*" }
 }
 ```
 
-Aí `bun install` na sua raiz — o Bun resolve `@hearsay-pwa/react` como membro do workspace, e a dependência dele em `@hearsay-pwa/core` (`workspace:*`) resolve do mesmo jeito (dentro de `packages/react/node_modules/@hearsay-pwa/core`), sem nenhum registro npm envolvido. Puxar uma tag nova no submodule e rodar `bun install` de novo já pega a atualização.
+Aí `bun install` na sua raiz — o Bun resolve `hearsay-pwa` como membro do workspace, sem nenhum registro npm envolvido. Puxar uma tag nova no submodule e rodar `bun install` de novo já pega a atualização.
 
 Isso exige que seu projeto use Bun (ou outro gerenciador com workspaces configurado igual) — npm/yarn/pnpm workspaces devem funcionar de forma análoga, mas só o caminho com Bun acima foi testado contra esse repo.
 

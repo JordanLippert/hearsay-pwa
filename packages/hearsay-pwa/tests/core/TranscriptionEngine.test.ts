@@ -1,7 +1,7 @@
-// packages/core/tests/TranscriptionEngine.test.ts
+// packages/hearsay-pwa/tests/core/TranscriptionEngine.test.ts
 import { test, expect, mock, beforeEach } from "bun:test";
-import { ModelLoadError } from "../src/errors";
-import type { ModelLoadProgress } from "../src/TranscriptionEngine";
+import { ModelLoadError } from "../../src/core/errors";
+import type { ModelLoadProgress } from "../../src/core/TranscriptionEngine";
 
 const transcribeFn = mock(async (_audio: unknown, _options?: unknown) => ({ text: "adicionar três maçãs" }));
 const pipelineFn = mock(async (_task: string, _model: string, opts: any): Promise<unknown> => {
@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 
 test("load() tries webgpu first and reports progress", async () => {
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   const progress: number[] = [];
   await engine.load((p: ModelLoadProgress) => progress.push(p.progress ?? 0));
@@ -35,7 +35,7 @@ test("load() tries webgpu first and reports progress", async () => {
 });
 
 test("defaults to the tiny Whisper model when none is specified", async () => {
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await engine.load(() => {});
   expect(pipelineFn.mock.calls[0][1]).toBe("onnx-community/whisper-tiny");
@@ -45,7 +45,7 @@ test("load() falls back to wasm when webgpu pipeline creation fails", async () =
   pipelineFn.mockImplementationOnce(async () => {
     throw new Error("webgpu unsupported");
   });
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await engine.load(() => {});
   expect(pipelineFn.mock.calls[1][2].device).toBe("wasm");
@@ -55,7 +55,7 @@ test("load() throws ModelLoadError when both backends fail", async () => {
   pipelineFn.mockImplementation(async () => {
     throw new Error("network down");
   });
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await expect(engine.load(() => {})).rejects.toBeInstanceOf(ModelLoadError);
 });
@@ -65,7 +65,7 @@ test("load() preserves the underlying error as cause", async () => {
   pipelineFn.mockImplementation(async () => {
     throw underlying;
   });
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   try {
     await engine.load(() => {});
@@ -77,7 +77,7 @@ test("load() preserves the underlying error as cause", async () => {
 });
 
 test("load() is idempotent: calling it twice only builds the pipeline once", async () => {
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await engine.load(() => {});
   await engine.load(() => {});
@@ -85,7 +85,7 @@ test("load() is idempotent: calling it twice only builds the pipeline once", asy
 });
 
 test("transcribe() decodes the Blob to samples before passing it to the pipeline", async () => {
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await engine.load(() => {});
   const text = await engine.transcribe(new Blob(["fake-audio"]));
@@ -95,7 +95,7 @@ test("transcribe() decodes the Blob to samples before passing it to the pipeline
 });
 
 test("transcribe() passes the configured language and task to the pipeline", async () => {
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine({ language: "portuguese" });
   await engine.load(() => {});
   await engine.transcribe(new Blob(["fake-audio"]));
@@ -103,7 +103,7 @@ test("transcribe() passes the configured language and task to the pipeline", asy
 });
 
 test("concurrent load() calls share one in-flight pipeline build", async () => {
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await Promise.all([engine.load(), engine.load()]);
   expect(pipelineFn).toHaveBeenCalledTimes(1);
@@ -116,7 +116,7 @@ test("a failed load() is retried on the next call instead of caching the failure
   pipelineFn.mockImplementationOnce(async () => {
     throw new Error("network down");
   });
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await expect(engine.load()).rejects.toBeInstanceOf(ModelLoadError);
   await engine.load();
@@ -124,7 +124,7 @@ test("a failed load() is retried on the next call instead of caching the failure
 });
 
 test("transcribe() before load() throws ModelLoadError", async () => {
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await expect(engine.transcribe(new Blob(["fake-audio"]))).rejects.toBeInstanceOf(ModelLoadError);
 });
@@ -133,7 +133,7 @@ test("dispose() releases the pipeline and the next load() builds a new one", asy
   const disposeFn = mock(async () => {});
   const disposable = Object.assign(async () => ({ text: "" }), { dispose: disposeFn });
   pipelineFn.mockImplementation(async () => disposable);
-  const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
+  const { TranscriptionEngine } = await import(`../../src/core/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   await engine.load();
   await engine.dispose();

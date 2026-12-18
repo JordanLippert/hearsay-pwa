@@ -3,5 +3,5 @@ export { AudioRecorder } from "./AudioRecorder";
 export { TranscriptionEngine } from "./TranscriptionEngine";
 export type { ModelLoadProgress, TranscriptionEngineOptions } from "./TranscriptionEngine";
 export type { VoiceResult, IntentDefinition } from "./types";
-export { MicPermissionError, ModelLoadError, WaveformError } from "./types";
+export { MicPermissionError, ModelLoadError, WaveformError } from "./errors";
 export { computeWaveform } from "./Waveform";

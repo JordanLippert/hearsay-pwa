@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { MicPermissionError, ModelLoadError, WaveformError } from "../src/types";
+import { MicPermissionError, ModelLoadError, WaveformError } from "../src/errors";
 
 test("MicPermissionError is an Error with the right name", () => {
   const err = new MicPermissionError("mic denied");

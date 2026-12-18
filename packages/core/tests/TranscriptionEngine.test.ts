@@ -1,6 +1,6 @@
 // packages/core/tests/TranscriptionEngine.test.ts
 import { test, expect, mock, beforeEach } from "bun:test";
-import { ModelLoadError } from "../src/types";
+import { ModelLoadError } from "../src/errors";
 
 const transcribeFn = mock(async (_audio: unknown) => ({ text: "adicionar três maçãs" }));
 const pipelineFn = mock(async (_task: string, _model: string, opts: any) => {

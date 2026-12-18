@@ -1,5 +1,6 @@
 // packages/hearsay-pwa/tests/core/TranscriptionEngine.test.ts
 import { test, expect, mock, beforeEach } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { ModelLoadError } from "../../src/core/errors";
 import type { ModelLoadProgress } from "../../src/core/TranscriptionEngine";
 
@@ -141,4 +142,14 @@ test("dispose() releases the pipeline and the next load() builds a new one", asy
   await expect(engine.transcribe(new Blob(["fake-audio"]))).rejects.toBeInstanceOf(ModelLoadError);
   await engine.load();
   expect(pipelineFn).toHaveBeenCalledTimes(2);
+});
+
+test("@huggingface/transformers stays unimported until the first load()", () => {
+  // See the fixture for why this needs a fresh process.
+  const run = Bun.spawnSync([process.execPath, "test", "./tests/fixtures/transformers-import.fixture.ts"], {
+    cwd: fileURLToPath(new URL("../..", import.meta.url)),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(run.exitCode, run.stderr.toString()).toBe(0);
 });

@@ -1,6 +1,19 @@
 // packages/hearsay-pwa/src/core/TranscriptionEngine.ts
-import { pipeline, read_audio } from "@huggingface/transformers";
 import { ModelLoadError } from "./errors.js";
+
+type Transformers = typeof import("@huggingface/transformers");
+
+// Imported on the first load instead of with this module: transformers and its ONNX
+// runtime weigh several MB, and bundlers put a dynamic import in its own chunk, so
+// apps don't ship them in their initial bundle. A failed import is retried next time.
+let transformers: Promise<Transformers> | null = null;
+function importTransformers(): Promise<Transformers> {
+  transformers ??= import("@huggingface/transformers").catch((err: unknown) => {
+    transformers = null;
+    throw err;
+  });
+  return transformers;
+}
 
 export interface ModelLoadProgress {
   status: string;
@@ -56,6 +69,7 @@ export class TranscriptionEngine {
       throw new ModelLoadError("TranscriptionEngine.load() must be called before transcribe()");
     }
     const transcriber = await this.loading;
+    const { read_audio } = await importTransformers();
     // The pipeline's WhisperFeatureExtractor requires raw PCM samples
     // (Float32Array), not the recorder's encoded Blob.
     const url = URL.createObjectURL(audio);
@@ -78,6 +92,12 @@ export class TranscriptionEngine {
   }
 
   private async createPipeline(onProgress?: (p: ModelLoadProgress) => void): Promise<AsrPipeline> {
+    let pipeline: Transformers["pipeline"];
+    try {
+      ({ pipeline } = await importTransformers());
+    } catch (cause) {
+      throw new ModelLoadError("Failed to load @huggingface/transformers", { cause });
+    }
     let lastError: unknown;
     for (const device of DEVICES) {
       try {

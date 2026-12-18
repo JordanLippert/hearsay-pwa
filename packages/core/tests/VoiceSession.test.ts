@@ -235,3 +235,18 @@ test("cancel() during transcription discards the result", async () => {
   expect(session.getState().status).toBe("idle");
   expect(session.getState().result).toBeNull();
 });
+
+test("setIntents() applies to the next match", async () => {
+  const { session } = createSession();
+  session.setIntents([{ intent: "buy", patterns: ["adicionar {thing}"] }]);
+
+  await session.start();
+  await session.stop();
+
+  expect(session.getState().result).toEqual({
+    status: "matched",
+    text: "adicionar três maçãs",
+    intent: "buy",
+    params: { thing: "três maçãs" },
+  });
+});

@@ -12,7 +12,7 @@ const getInitialState = () => VoiceSession.initialState;
  * created on mount and disposed on unmount, which releases the mic. Changing `model`,
  * `language`, `waveformBars`, `recorder`, `transcriber` or `computeWaveform` replaces
  * the session, so pass stable values for the adapters (module constants or memoized
- * instances). `intents` is read when the session is created.
+ * instances). `intents` can change freely: the latest value is used for the next match.
  */
 export function useVoiceCommand(options: UseVoiceCommandOptions) {
   const { intents, model, language, waveformBars, recorder, transcriber, computeWaveform } = options;
@@ -34,6 +34,10 @@ export function useVoiceCommand(options: UseVoiceCommandOptions) {
     setSession(created);
     return () => created.dispose();
   }, [model, language, waveformBars, recorder, transcriber, computeWaveform]);
+
+  useEffect(() => {
+    session?.setIntents(intents);
+  }, [session, intents]);
 
   const state = useSyncExternalStore(
     session?.subscribe ?? subscribeToNothing,

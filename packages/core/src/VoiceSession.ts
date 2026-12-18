@@ -83,7 +83,9 @@ export class VoiceSession {
   private readonly transcriber: Transcriber;
   private readonly computeWaveform: (audio: Blob, barCount: number) => Promise<number[]>;
   private readonly waveformBars: number;
-  private readonly matcher: CommandMatcher;
+  private intents: IntentDefinition[];
+  // Compiled lazily on the next match, so setIntents() on every render stays cheap.
+  private matcher: CommandMatcher | null = null;
   // Bumped by start(), cancel(), stop()-while-loading and dispose(). Async work belonging
   // to an older attempt compares its own number against it and drops its results.
   private attempt = 0;
@@ -95,7 +97,7 @@ export class VoiceSession {
       options.transcriber ?? new TranscriptionEngine({ model: options.model, language: options.language });
     this.computeWaveform = options.computeWaveform ?? computeWaveform;
     this.waveformBars = options.waveformBars ?? 50;
-    this.matcher = new CommandMatcher(options.intents);
+    this.intents = options.intents;
   }
 
   getState = (): VoiceSessionState => this.state;
@@ -106,6 +108,13 @@ export class VoiceSession {
       this.listeners.delete(listener);
     };
   };
+
+  /** Replaces the intents, including for a transcription already in progress. */
+  setIntents(intents: IntentDefinition[]): void {
+    if (intents === this.intents) return;
+    this.intents = intents;
+    this.matcher = null;
+  }
 
   async start(): Promise<void> {
     const { status } = this.state;
@@ -157,6 +166,7 @@ export class VoiceSession {
       // The waveform is a visual nicety: its failure never blocks the transcription.
       this.update({ waveform: waveform.status === "fulfilled" ? waveform.value : null });
       if (text.status === "rejected") throw text.reason;
+      this.matcher ??= new CommandMatcher(this.intents);
       this.update({ status: "done", result: this.matcher.match(text.value) });
     } catch (err) {
       if (attempt === this.attempt) this.fail(err);

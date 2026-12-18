@@ -58,7 +58,7 @@ Se você já tem sua própria lógica de parsing de comandos e não precisa do `
 | `loadProgress` | Progresso do download/init do modelo (`{ status, progress? }`), `null` antes do primeiro `start()`. |
 | `level` | Amplitude do mic ao vivo (`0`-`1`), atualizada continuamente enquanto `"recording"` — use pra bolha/onda animada. |
 | `waveform` | Barras de tamanho fixo (`0`-`1`) resumindo a gravação inteira, setado quando `"done"`; `null` se o decode falhar (nunca bloqueia a transcrição). Quantidade de barras via opção `waveformBars` (padrão `50`). |
-| `audioBlob` | O `Blob` `audio/webm` gravado, setado quando `"done"` — a lib não controla playback; ligue num `<audio>` você mesmo se precisar. |
+| `audioBlob` | O `Blob` gravado, no formato que o navegador gravou (`audio/webm` no Chrome, `audio/mp4` no Safari: leia `audioBlob.type`), setado quando `"done"` — a lib não controla playback; ligue num `<audio>` você mesmo se precisar. |
 
 ### Modos do `VoiceButton`
 

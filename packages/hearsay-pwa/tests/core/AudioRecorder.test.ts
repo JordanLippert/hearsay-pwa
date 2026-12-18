@@ -14,9 +14,15 @@ const originalCaf = Object.getOwnPropertyDescriptor(globalThis, "cancelAnimation
 
 class FakeMediaRecorder {
   static instances: FakeMediaRecorder[] = [];
+  // What the next recorder reports, the way a real browser picks its own container:
+  // Chrome records audio/webm, Safari audio/mp4. Some browsers leave mimeType empty.
+  static nextMimeType = "audio/webm";
+  static nextChunkType = "audio/webm";
   ondataavailable: ((e: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   state: "inactive" | "recording" = "inactive";
+  readonly mimeType = FakeMediaRecorder.nextMimeType;
+  private readonly chunkType = FakeMediaRecorder.nextChunkType;
 
   constructor(public stream: unknown) {
     FakeMediaRecorder.instances.push(this);
@@ -28,7 +34,7 @@ class FakeMediaRecorder {
 
   stop() {
     this.state = "inactive";
-    this.ondataavailable?.({ data: new Blob(["fake-audio"], { type: "audio/webm" }) });
+    this.ondataavailable?.({ data: new Blob(["fake-audio"], { type: this.chunkType }) });
     this.onstop?.();
   }
 }
@@ -42,9 +48,18 @@ class FakeAnalyserNode {
 
 class FakeAudioContext {
   static instances: FakeAudioContext[] = [];
+  // iOS starts an AudioContext created outside a user gesture as "suspended".
+  static nextState: "running" | "suspended" = "running";
+  state = FakeAudioContext.nextState;
   closed = false;
+  resumeCalls = 0;
   constructor() {
     FakeAudioContext.instances.push(this);
+  }
+  resume() {
+    this.resumeCalls++;
+    this.state = "running";
+    return Promise.resolve();
   }
   createMediaStreamSource(_stream: unknown) {
     return { connect: () => {} };
@@ -58,9 +73,12 @@ class FakeAudioContext {
   }
 }
 
-function installFakes(getUserMediaImpl: () => Promise<unknown>) {
+function installFakes(getUserMediaImpl: (constraints: MediaStreamConstraints) => Promise<unknown>) {
   FakeMediaRecorder.instances = [];
+  FakeMediaRecorder.nextMimeType = "audio/webm";
+  FakeMediaRecorder.nextChunkType = "audio/webm";
   FakeAudioContext.instances = [];
+  FakeAudioContext.nextState = "running";
   (globalThis as any).MediaRecorder = FakeMediaRecorder;
   (globalThis as any).AudioContext = FakeAudioContext;
   // requestAnimationFrame via a real (tiny) setTimeout so the recursive scheduling
@@ -206,4 +224,34 @@ test("a failure after the AudioContext is constructed still closes it immediatel
   expect(FakeAudioContext.instances[0].closed).toBe(true);
 
   warnSpy.mockRestore();
+});
+
+test("stop() types the Blob with the format the browser actually recorded", async () => {
+  FakeMediaRecorder.nextMimeType = "audio/mp4";
+  FakeMediaRecorder.nextChunkType = "audio/mp4";
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
+  const recorder = new AudioRecorder();
+  await recorder.start();
+  const blob = await recorder.stop();
+  expect(blob.type).toBe("audio/mp4");
+});
+
+test("stop() falls back to the first chunk's type when the recorder reports no mimeType", async () => {
+  FakeMediaRecorder.nextMimeType = "";
+  FakeMediaRecorder.nextChunkType = "audio/ogg";
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
+  const recorder = new AudioRecorder();
+  await recorder.start();
+  const blob = await recorder.stop();
+  expect(blob.type).toBe("audio/ogg");
+});
+
+test("a level-monitoring AudioContext that starts suspended is resumed", async () => {
+  FakeAudioContext.nextState = "suspended";
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
+  const recorder = new AudioRecorder();
+  await recorder.start(() => {});
+  expect(FakeAudioContext.instances[0].resumeCalls).toBe(1);
+  expect(FakeAudioContext.instances[0].state).toBe("running");
+  await recorder.stop();
 });

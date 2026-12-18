@@ -3,12 +3,15 @@ import { useVoiceCommand, VoiceButton } from "hearsay-pwa/react";
 
 // Minimal illustrative integration (a "Pracomprá"-style shopping list) used as the
 // E2E harness target — see e2e/voice-flow.spec.ts and e2e/fixtures/README.md.
-// The level meter, drag-to-lock and recorded format are there for testing on a
-// phone (see "Testing on a phone" in CONTRIBUTING.md).
+// The level meter, drag-to-lock, hands-free toggle and recorded format are there for
+// testing on a phone (see "Testing on a phone" in CONTRIBUTING.md).
 export function App() {
-  const { start, stop, status, result, error, loadProgress, level, audioBlob } = useVoiceCommand({
+  // Off by default: the E2E holds the button through pauses in its fixture audio.
+  const [handsFree, setHandsFree] = useState(false);
+  const { start, stop, status, result, error, loadProgress, level, audioBlob, stopReason } = useVoiceCommand({
     model: "onnx-community/whisper-tiny",
     language: "portuguese",
+    silenceTimeoutMs: handsFree ? 1500 : undefined,
     intents: [
       { intent: "add_item", patterns: ["adicionar {item}", "add {item}"] },
       { intent: "remove_item", patterns: ["remover {item}", "remove {item}"] },
@@ -24,17 +27,23 @@ export function App() {
 
   return (
     <>
-      <VoiceButton
-        mode="press-drag-lock"
-        onStart={() => {
-          setLocked(false);
-          void start();
-        }}
-        onStop={stop}
-        onLockChange={setLocked}
-      >
-        {status === "recording" ? "Recording…" : "Hold to talk (drag up to lock)"}
-      </VoiceButton>
+      {handsFree ? (
+        <button type="button" onClick={() => void start()}>
+          {status === "recording" ? "Listening…" : "Tap to talk"}
+        </button>
+      ) : (
+        <VoiceButton
+          mode="press-drag-lock"
+          onStart={() => {
+            setLocked(false);
+            void start();
+          }}
+          onStop={stop}
+          onLockChange={setLocked}
+        >
+          {status === "recording" ? "Recording…" : "Hold to talk (drag up to lock)"}
+        </VoiceButton>
+      )}
       {locked && status === "recording" && (
         <button
           type="button"
@@ -46,10 +55,15 @@ export function App() {
           Stop
         </button>
       )}
+      <label>
+        <input type="checkbox" checked={handsFree} onChange={(e) => setHandsFree(e.target.checked)} />
+        Hands-free (stops 1.5 s after you go quiet)
+      </label>
       <meter data-testid="level" min={0} max={1} value={level} />
       <p data-testid="voice-result">{result ? JSON.stringify(result) : status}</p>
       <p data-testid="load-status">{loadProgress?.status ?? ""}</p>
       <p data-testid="audio-type">{recorded}</p>
+      <p data-testid="stop-reason">{stopReason ? `stopped by: ${stopReason}` : ""}</p>
       {error && <p role="alert">{error.message}</p>}
     </>
   );

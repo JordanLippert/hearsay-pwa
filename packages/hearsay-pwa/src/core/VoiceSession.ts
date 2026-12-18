@@ -54,6 +54,18 @@ export interface VoiceSessionOptions {
    * first 30 s. `Infinity` turns the limit off.
    */
   maxDurationMs?: number;
+  /**
+   * Hands-free mode, off by default: once the user has spoken, a recording stops by
+   * itself after this long below `silenceThreshold`. Silence before the first word
+   * never stops it. Needs the recorder's level callback (the default `AudioRecorder`
+   * provides it whenever Web Audio is available).
+   */
+  silenceTimeoutMs?: number;
+  /**
+   * Mic level (0-1) above which the user counts as speaking. Default 0.02: in the demo,
+   * silence measured 0.005-0.011 and speech 0.03-0.4 with the default mic constraints.
+   */
+  silenceThreshold?: number;
   /** Mic constraints for the default `AudioRecorder` (see `AudioRecorderOptions`). Ignored when `recorder` is given. */
   audioConstraints?: MediaTrackConstraints;
   /** Replaces the default `AudioRecorder`. */
@@ -99,6 +111,11 @@ export class VoiceSession {
   private readonly waveformBars: number;
   private readonly maxDurationMs: number;
   private maxDurationTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly silenceTimeoutMs: number | undefined;
+  private readonly silenceThreshold: number;
+  private silenceTimer: ReturnType<typeof setTimeout> | null = null;
+  // Whether the current recording has been above silenceThreshold yet.
+  private heardSpeech = false;
   private intents: IntentDefinition[];
   // Compiled lazily on the next match, so setIntents() on every render stays cheap.
   private matcher: CommandMatcher | null = null;
@@ -114,6 +131,15 @@ export class VoiceSession {
     this.computeWaveform = options.computeWaveform ?? computeWaveform;
     this.waveformBars = options.waveformBars ?? 50;
     this.maxDurationMs = options.maxDurationMs ?? 30_000;
+    this.silenceTimeoutMs = options.silenceTimeoutMs;
+    this.silenceThreshold = options.silenceThreshold ?? 0.02;
+    if (!(this.maxDurationMs > 0)) throw new RangeError("VoiceSession: maxDurationMs must be > 0 (Infinity disables it).");
+    if (this.silenceTimeoutMs !== undefined && !(this.silenceTimeoutMs > 0)) {
+      throw new RangeError("VoiceSession: silenceTimeoutMs must be > 0.");
+    }
+    if (!(this.silenceThreshold >= 0 && this.silenceThreshold <= 1)) {
+      throw new RangeError("VoiceSession: silenceThreshold must be between 0 and 1.");
+    }
     this.intents = options.intents;
   }
 
@@ -150,8 +176,11 @@ export class VoiceSession {
       if (attempt !== this.attempt) return;
 
       this.update({ status: "recording" });
+      this.heardSpeech = false;
       await this.recorder.start((level) => {
-        if (attempt === this.attempt && this.state.status === "recording") this.update({ level });
+        if (attempt !== this.attempt || this.state.status !== "recording") return;
+        this.update({ level });
+        this.trackSilence(level);
       });
       // Cancelled or disposed while the mic permission prompt was still open: the mic
       // opened for an attempt nobody wants anymore.
@@ -242,9 +271,26 @@ export class VoiceSession {
     this.update({ status: "idle", level: 0, error: err instanceof Error ? err : new Error(String(err)) });
   }
 
+  // Speech clears the countdown; the first quiet level after speech starts it.
+  private trackSilence(level: number): void {
+    if (this.silenceTimeoutMs === undefined) return;
+    if (level > this.silenceThreshold) {
+      this.heardSpeech = true;
+      this.clearSilenceTimer();
+    } else if (this.heardSpeech && this.silenceTimer === null) {
+      this.silenceTimer = setTimeout(() => void this.finish("silence"), this.silenceTimeoutMs);
+    }
+  }
+
+  private clearSilenceTimer(): void {
+    if (this.silenceTimer !== null) clearTimeout(this.silenceTimer);
+    this.silenceTimer = null;
+  }
+
   private clearTimers(): void {
     if (this.maxDurationTimer !== null) clearTimeout(this.maxDurationTimer);
     this.maxDurationTimer = null;
+    this.clearSilenceTimer();
   }
 
   private update(patch: Partial<VoiceSessionState>): void {

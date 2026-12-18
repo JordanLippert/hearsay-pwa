@@ -4,16 +4,17 @@
 
 Client-side, cross-browser speech-to-text and voice-command matching for PWAs — no native `SpeechRecognition` API dependency, works the same in iOS Safari, Android Chrome, and desktop.
 
-## Packages
+## Package
 
-- `@hearsay-pwa/core` — framework-agnostic `VoiceSession` (the whole record → transcribe → match loop), plus the recorder, Whisper transcription engine and command matcher it is built from.
-- `@hearsay-pwa/react` — `useVoiceCommand` hook + headless `<VoiceButton />`.
+One package, `hearsay-pwa`, with two entry points:
+
+- `hearsay-pwa` — framework-agnostic `VoiceSession` (the whole record → transcribe → match loop), plus the recorder, Whisper transcription engine and command matcher it is built from.
+- `hearsay-pwa/react` — `useVoiceCommand` hook + headless `<VoiceButton />`. React is an optional peer dependency: apps that don't use this entry don't need it.
 
 ## Quickstart (React)
 
 ```tsx
-import { useVoiceCommand } from "@hearsay-pwa/react";
-import { VoiceButton } from "@hearsay-pwa/react";
+import { useVoiceCommand, VoiceButton } from "hearsay-pwa/react";
 
 function ShoppingList() {
   const { start, stop, status, result, error } = useVoiceCommand({
@@ -77,10 +78,10 @@ If you already have your own command-parsing logic and don't need `CommandMatche
 
 ## Without React: `VoiceSession`
 
-`@hearsay-pwa/core` exposes the same lifecycle as a framework-agnostic object, so Vue, Svelte or plain DOM code can use it directly:
+The `hearsay-pwa` entry exposes the same lifecycle as a framework-agnostic object, so Vue, Svelte or plain DOM code can use it directly:
 
 ```ts
-import { VoiceSession } from "@hearsay-pwa/core";
+import { VoiceSession } from "hearsay-pwa";
 
 const session = new VoiceSession({
   language: "portuguese",
@@ -103,12 +104,9 @@ session.dispose();
 
 ## Installing (no npm registry yet)
 
-This monorepo isn't published to npm — releases are git tags + GitHub Releases only (see [CONTRIBUTING.md](CONTRIBUTING.md)). Two consequences for consuming it from another project:
+The package isn't published to npm yet — releases are git tags + GitHub Releases only (see [CONTRIBUTING.md](CONTRIBUTING.md)). `bun add github:JordanLippert/hearsay-pwa` (or the npm/yarn/pnpm equivalent) won't work: Git installers always pull the **repo root**'s `package.json`, which is `private` and isn't a package on its own — there's no way to point one at the `packages/hearsay-pwa` subfolder.
 
-- `bun add github:JordanLippert/hearsay-pwa` (or the npm/yarn/pnpm equivalent) won't work: Git installers always pull the **repo root**'s `package.json`, which is `private` and isn't a package on its own — there's no way to point one at a subfolder like `packages/react`.
-- `@hearsay-pwa/react`'s own dependency on `@hearsay-pwa/core` is declared as `workspace:*`, which only resolves inside an actual workspace — not as a plain installed dependency in an unrelated project.
-
-The supported way to consume it (verified working with Bun): clone this repo as a sibling/submodule of your project, and add its `packages/*` to **your own** `workspaces` array so they become real members of your Bun workspace.
+The supported way to consume it (verified working with Bun): clone this repo as a sibling/submodule of your project, and add its `packages/*` to **your own** `workspaces` array so `hearsay-pwa` becomes a real member of your Bun workspace.
 
 ```jsonc
 // your-app/package.json (root)
@@ -126,11 +124,11 @@ git submodule add https://github.com/JordanLippert/hearsay-pwa.git vendor/hearsa
 ```jsonc
 // app/package.json
 {
-  "dependencies": { "@hearsay-pwa/react": "workspace:*" }
+  "dependencies": { "hearsay-pwa": "workspace:*" }
 }
 ```
 
-Then `bun install` at your root — Bun resolves `@hearsay-pwa/react` as a workspace member, and its own `workspace:*` dependency on `@hearsay-pwa/core` resolves the same way (into `packages/react/node_modules/@hearsay-pwa/core`), with no npm registry involved. Pulling a new tag in the submodule and re-running `bun install` picks up the update.
+Then `bun install` at your root — Bun resolves `hearsay-pwa` as a workspace member, with no npm registry involved. Pulling a new tag in the submodule and re-running `bun install` picks up the update.
 
 This requires your project to use Bun (or another workspace-aware package manager configured the same way) — npm/yarn/pnpm workspaces should work analogously, but only the Bun path above has been verified against this repo.
 

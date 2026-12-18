@@ -5,7 +5,7 @@
 ## Test plan
 
 - [ ] `bun test packages` passes
-- [ ] If this touches the voice/transcription pipeline (`TranscriptionEngine`, `packages/react`, `e2e/demo`): ran `bun run test:e2e` locally and confirmed the result below
+- [ ] If this touches the voice/transcription pipeline (`TranscriptionEngine`, `packages/hearsay-pwa/src/react`, `e2e/demo`): ran `bun run test:e2e` locally and confirmed the result below
 
 <!--
 E2E doesn't run reliably in GitHub Actions CI (Hugging Face's Xet CDN blocks

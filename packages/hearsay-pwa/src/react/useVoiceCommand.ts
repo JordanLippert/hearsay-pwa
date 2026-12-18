@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { VoiceSession, type VoiceSessionOptions, type VoiceSessionStatus } from "@hearsay-pwa/core";
+import { VoiceSession, type VoiceSessionOptions, type VoiceSessionStatus } from "../core/index";
 
 export type VoiceCommandStatus = VoiceSessionStatus;
 export type UseVoiceCommandOptions = VoiceSessionOptions;

@@ -1,5 +1,5 @@
 import { test, expect, afterAll } from "bun:test";
-import { WaveformError } from "../src/errors";
+import { WaveformError } from "../../src/core/errors";
 
 const originalAudioContext = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
 
@@ -29,7 +29,7 @@ afterAll(() => {
 
 test("computeWaveform resolves an array of exactly barCount length", async () => {
   installFakeAudioContext(new Float32Array(1000).fill(0.5));
-  const { computeWaveform } = await import(`../src/Waveform?t=${Date.now()}`);
+  const { computeWaveform } = await import(`../../src/core/Waveform?t=${Date.now()}`);
   const bars = await computeWaveform(new Blob(["fake-audio"]), 10);
   expect(bars).toHaveLength(10);
   bars.forEach((bar: number) => expect(bar).toBeGreaterThan(0));
@@ -37,7 +37,7 @@ test("computeWaveform resolves an array of exactly barCount length", async () =>
 
 test("computeWaveform rejects with RangeError for a non-positive-integer barCount", async () => {
   installFakeAudioContext(new Float32Array(1000).fill(0.5));
-  const { computeWaveform } = await import(`../src/Waveform?t=${Date.now()}`);
+  const { computeWaveform } = await import(`../../src/core/Waveform?t=${Date.now()}`);
   const blob = new Blob(["fake-audio"]);
 
   await expect(computeWaveform(blob, 0)).rejects.toBeInstanceOf(RangeError);
@@ -49,7 +49,7 @@ test("computeWaveform rejects with RangeError for a non-positive-integer barCoun
 
 test("computeWaveform rejects with WaveformError wrapping the decode failure", async () => {
   installFakeAudioContext(new Float32Array(), true);
-  const { computeWaveform } = await import(`../src/Waveform?t=${Date.now()}`);
+  const { computeWaveform } = await import(`../../src/core/Waveform?t=${Date.now()}`);
   try {
     await computeWaveform(new Blob(["fake-audio"]), 10);
     expect.unreachable();

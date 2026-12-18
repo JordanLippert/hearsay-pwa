@@ -5,7 +5,7 @@
   "workspaces": ["packages/*", "e2e/demo"],
   "scripts": {
     "test": "bun test packages",
-    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/react",
+    "typecheck": "tsc --noEmit -p packages/hearsay-pwa",
     "test:e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "devDependencies": {

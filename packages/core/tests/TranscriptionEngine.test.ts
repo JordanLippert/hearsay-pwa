@@ -1,9 +1,10 @@
 // packages/core/tests/TranscriptionEngine.test.ts
 import { test, expect, mock, beforeEach } from "bun:test";
 import { ModelLoadError } from "../src/errors";
+import type { ModelLoadProgress } from "../src/TranscriptionEngine";
 
-const transcribeFn = mock(async (_audio: unknown) => ({ text: "adicionar três maçãs" }));
-const pipelineFn = mock(async (_task: string, _model: string, opts: any) => {
+const transcribeFn = mock(async (_audio: unknown, _options?: unknown) => ({ text: "adicionar três maçãs" }));
+const pipelineFn = mock(async (_task: string, _model: string, opts: any): Promise<unknown> => {
   opts.progress_callback?.({ status: "progress", progress: 50 });
   return transcribeFn;
 });
@@ -28,7 +29,7 @@ test("load() tries webgpu first and reports progress", async () => {
   const { TranscriptionEngine } = await import(`../src/TranscriptionEngine?t=${Date.now()}`);
   const engine = new TranscriptionEngine();
   const progress: number[] = [];
-  await engine.load((p) => progress.push(p.progress ?? 0));
+  await engine.load((p: ModelLoadProgress) => progress.push(p.progress ?? 0));
   expect(pipelineFn.mock.calls[0][2].device).toBe("webgpu");
   expect(progress).toContain(50);
 });

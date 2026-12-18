@@ -536,3 +536,53 @@ test("stop() while the mic is still opening abandons the attempt and closes the 
   expect(recorder.cancel.mock.calls.length).toBeGreaterThan(cancelsBefore);
   expect(session.getState().status).toBe("idle");
 });
+
+test("preload() loads the model with progress and leaves the session idle", async () => {
+  const { session, transcriber } = createSession();
+  transcriber.load.mockImplementation(async (onProgress) => {
+    onProgress?.({ status: "progress", progress: 60 });
+  });
+
+  await session.preload();
+  expect(transcriber.load).toHaveBeenCalledTimes(1);
+  expect(session.getState()).toMatchObject({ status: "idle", loadProgress: { progress: 60 }, error: null });
+});
+
+test("start() during a preload waits for the same load and shows loading-model", async () => {
+  const loaded = deferred();
+  const { session, transcriber, recorder } = createSession();
+  transcriber.load.mockImplementation(() => loaded.promise);
+
+  const preloading = session.preload();
+  const starting = session.start();
+  await settle();
+  expect(session.getState().status).toBe("loading-model");
+  expect(recorder.start).not.toHaveBeenCalled();
+
+  loaded.resolve();
+  await Promise.all([preloading, starting]);
+  expect(transcriber.load).toHaveBeenCalledTimes(1);
+  expect(session.getState().status).toBe("recording");
+});
+
+test("a failed preload sets error, and a later start() retries the load", async () => {
+  const { session, transcriber } = createSession();
+  const failure = new Error("network down");
+  transcriber.load.mockImplementationOnce(async () => {
+    throw failure;
+  });
+
+  await session.preload();
+  expect(session.getState()).toMatchObject({ status: "idle", error: failure });
+
+  await session.start();
+  expect(transcriber.load).toHaveBeenCalledTimes(2);
+  expect(session.getState()).toMatchObject({ status: "recording", error: null });
+});
+
+test("preload() after dispose() does nothing", async () => {
+  const { session, transcriber } = createSession();
+  session.dispose();
+  await session.preload();
+  expect(transcriber.load).not.toHaveBeenCalled();
+});

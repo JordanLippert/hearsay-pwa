@@ -10,8 +10,8 @@ const getInitialState = () => VoiceSession.initialState;
 /**
  * React binding for `VoiceSession` (see its docs for the full lifecycle). A session is
  * created on mount and disposed on unmount, which releases the mic. Changing `model`,
- * `language`, `waveformBars`, `maxDurationMs`, `audioConstraints`, `recorder`,
- * `transcriber` or `computeWaveform` replaces the session, so pass stable values for the adapters
+ * `language`, `waveformBars`, `maxDurationMs`, `silenceTimeoutMs`, `silenceThreshold`,
+ * `audioConstraints`, `recorder`, `transcriber` or `computeWaveform` replaces the session, so pass stable values for the adapters
  * (module constants or memoized instances). `audioConstraints` is compared by value, so
  * an inline object literal is fine. `intents` can change freely: the latest value is
  * used for the next match.
@@ -23,6 +23,8 @@ export function useVoiceCommand(options: UseVoiceCommandOptions) {
     language,
     waveformBars,
     maxDurationMs,
+    silenceTimeoutMs,
+    silenceThreshold,
     audioConstraints,
     recorder,
     transcriber,
@@ -43,6 +45,8 @@ export function useVoiceCommand(options: UseVoiceCommandOptions) {
       language,
       waveformBars,
       maxDurationMs,
+      silenceTimeoutMs,
+      silenceThreshold,
       audioConstraints: audioConstraintsKey === undefined ? undefined : JSON.parse(audioConstraintsKey),
       recorder,
       transcriber,
@@ -50,7 +54,18 @@ export function useVoiceCommand(options: UseVoiceCommandOptions) {
     });
     setSession(created);
     return () => created.dispose();
-  }, [model, language, waveformBars, maxDurationMs, audioConstraintsKey, recorder, transcriber, computeWaveform]);
+  }, [
+    model,
+    language,
+    waveformBars,
+    maxDurationMs,
+    silenceTimeoutMs,
+    silenceThreshold,
+    audioConstraintsKey,
+    recorder,
+    transcriber,
+    computeWaveform,
+  ]);
 
   useEffect(() => {
     session?.setIntents(intents);

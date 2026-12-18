@@ -90,8 +90,34 @@ On touch screens it is styled with `touch-action: none`, `user-select: none` (pl
 | `model`, `language` | Whisper model id and spoken language (Whisper does not auto-detect it). |
 | `waveformBars` | Bar count of `waveform` (default `50`). |
 | `maxDurationMs` | A recording stops by itself after this long, counted from when the mic opens, and is transcribed as if `stop()` had been called, with `stopReason: "max-duration"`. Default `30000`: Whisper only hears the first 30 s of audio, so anything longer would be cut silently. `Infinity` turns the limit off. |
+| `silenceTimeoutMs` | Hands-free mode, off by default: once the user has spoken, the recording stops by itself after this many ms below `silenceThreshold`, with `stopReason: "silence"`. Silence before the first word never stops it, so a slow start isn't cut off. |
+| `silenceThreshold` | Mic level (`0`-`1`) above which the user counts as speaking. Default `0.02`: in the demo, silence measured 0.005-0.011 and speech 0.03-0.4. Raise it in noisy places. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackConstraints) for the mic. By default the mic opens with `echoCancellation`, `noiseSuppression` and `autoGainControl` on and `channelCount: 1`; this option replaces those defaults entirely (e.g. `{ deviceId: "..." }` alone turns them off). Compared by value, so an inline object is fine; a different value creates a new session. Ignored when `recorder` is given. `AudioRecorder` takes it too: `new AudioRecorder({ audioConstraints })`. |
 | `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform`, e.g. to share one loaded model between components. Pass stable instances: in `useVoiceCommand`, changing any option other than `intents` creates a new session. |
+
+### Hands-free commands
+
+Tap once to start; the recording ends when the user stops talking:
+
+```tsx
+function HandsFree({ intents }: { intents: IntentDefinition[] }) {
+  const { start, status, stopReason } = useVoiceCommand({
+    intents,
+    silenceTimeoutMs: 1500, // stop 1.5 s after the user goes quiet
+    maxDurationMs: 10_000, // and never record more than 10 s
+  });
+  const busy = status !== "idle" && status !== "done";
+
+  return (
+    <>
+      <button onClick={start} disabled={busy}>Speak</button>
+      {stopReason === "max-duration" && <p>Recording cut at 10 s.</p>}
+    </>
+  );
+}
+```
+
+The silence stop reads the mic level that `AudioRecorder` reports through Web Audio. Where that is unavailable the level stays at 0, nothing counts as speech, and only `maxDurationMs` ends the recording.
 
 ## Without React: `VoiceSession`
 

@@ -90,8 +90,34 @@ Em tela de toque ele vem com `touch-action: none`, `user-select: none` (e `-webk
 | `model`, `language` | Id do modelo Whisper e idioma falado (o Whisper não detecta sozinho). |
 | `waveformBars` | Quantidade de barras de `waveform` (padrão `50`). |
 | `maxDurationMs` | A gravação para sozinha depois desse tempo, contado de quando o microfone abre, e é transcrita como se `stop()` tivesse sido chamado, com `stopReason: "max-duration"`. Padrão `30000`: o Whisper só ouve os primeiros 30 s de áudio, então o resto seria cortado sem aviso. `Infinity` desliga o limite. |
+| `silenceTimeoutMs` | Modo mãos-livres, desligado por padrão: depois que o usuário falou, a gravação para sozinha após esse tanto de ms abaixo de `silenceThreshold`, com `stopReason: "silence"`. Silêncio antes da primeira palavra nunca para a gravação, então quem demora a começar não é cortado. |
+| `silenceThreshold` | Nível do microfone (`0`-`1`) acima do qual o usuário conta como falando. Padrão `0.02`: no demo, o silêncio mediu 0,005-0,011 e a fala 0,03-0,4. Aumente em lugares barulhentos. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/pt-BR/docs/Web/API/MediaTrackConstraints) do microfone. Por padrão o microfone abre com `echoCancellation`, `noiseSuppression` e `autoGainControl` ligados e `channelCount: 1`; esta opção substitui esses padrões por inteiro (ex.: só `{ deviceId: "..." }` desliga todos). Comparado por valor, então objeto inline funciona; um valor diferente cria uma sessão nova. Ignorado quando `recorder` é passado. O `AudioRecorder` também aceita: `new AudioRecorder({ audioConstraints })`. |
 | `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos, por exemplo para compartilhar um modelo carregado entre componentes. Passe instâncias estáveis: no `useVoiceCommand`, mudar qualquer opção que não seja `intents` cria uma sessão nova. |
+
+### Comandos mãos-livres
+
+Um toque para começar; a gravação termina quando o usuário para de falar:
+
+```tsx
+function HandsFree({ intents }: { intents: IntentDefinition[] }) {
+  const { start, status, stopReason } = useVoiceCommand({
+    intents,
+    silenceTimeoutMs: 1500, // para 1,5 s depois que o usuário fica em silêncio
+    maxDurationMs: 10_000, // e nunca grava mais que 10 s
+  });
+  const busy = status !== "idle" && status !== "done";
+
+  return (
+    <>
+      <button onClick={start} disabled={busy}>Falar</button>
+      {stopReason === "max-duration" && <p>Gravação cortada em 10 s.</p>}
+    </>
+  );
+}
+```
+
+A parada por silêncio lê o nível do microfone que o `AudioRecorder` reporta via Web Audio. Onde isso não está disponível o nível fica em 0, nada conta como fala, e só o `maxDurationMs` encerra a gravação.
 
 ## Sem React: `VoiceSession`
 

@@ -84,6 +84,10 @@ flag serves the demo over HTTPS and prints the page's console in the terminal:
 - A long press on the button shows no text selection or callout menu.
 - The level meter moves while speaking, and a spoken command is transcribed
   and matched.
+- With **Hands-free** on, a tap starts recording and it stops about 1.5 s after
+  you stop talking (`stopped by: silence`), but not while you wait before the
+  first word. If it never stops, or cuts you off, the level meter shows where
+  `silenceThreshold` should sit for that phone.
 - On iPhone, the recording's `audioBlob.type` is `audio/mp4`.
 
 ## Commit messages

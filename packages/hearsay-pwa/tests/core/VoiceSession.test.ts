@@ -405,3 +405,113 @@ test(
     expect(jest.getTimerCount()).toBe(0);
   }),
 );
+
+// Starts a session and returns the level callback it handed to the recorder.
+async function startWithLevels(options: Partial<VoiceSessionOptions>) {
+  const created = createSession(options);
+  await created.session.start();
+  const onLevel = created.recorder.start.mock.calls[0][0]!;
+  return { ...created, onLevel };
+}
+
+test(
+  "silence before the user has spoken never stops the recording",
+  withFakeTimers(async () => {
+    const { session, onLevel } = await startWithLevels({ silenceTimeoutMs: 1000 });
+
+    onLevel(0.005);
+    jest.advanceTimersByTime(5000);
+    onLevel(0.005);
+    jest.advanceTimersByTime(5000);
+    expect(session.getState().status).toBe("recording");
+  }),
+);
+
+test(
+  "speech followed by silenceTimeoutMs of silence stops the recording",
+  withFakeTimers(async () => {
+    const { session, recorder, onLevel } = await startWithLevels({ silenceTimeoutMs: 1000 });
+
+    onLevel(0.3);
+    onLevel(0.005);
+    jest.advanceTimersByTime(999);
+    onLevel(0.005);
+    expect(session.getState().status).toBe("recording");
+
+    jest.advanceTimersByTime(1);
+    await settle();
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(session.getState()).toMatchObject({ status: "done", stopReason: "silence" });
+  }),
+);
+
+test(
+  "speaking again restarts the silence countdown",
+  withFakeTimers(async () => {
+    const { session, onLevel } = await startWithLevels({ silenceTimeoutMs: 1000 });
+
+    onLevel(0.3);
+    onLevel(0.005);
+    jest.advanceTimersByTime(800);
+    onLevel(0.3);
+    onLevel(0.005);
+    jest.advanceTimersByTime(800);
+    expect(session.getState().status).toBe("recording");
+
+    jest.advanceTimersByTime(200);
+    await settle();
+    expect(session.getState().stopReason).toBe("silence");
+  }),
+);
+
+test(
+  "only levels above silenceThreshold count as speech",
+  withFakeTimers(async () => {
+    const { session, onLevel } = await startWithLevels({ silenceTimeoutMs: 1000, silenceThreshold: 0.5 });
+
+    onLevel(0.3);
+    onLevel(0.005);
+    jest.advanceTimersByTime(5000);
+    expect(session.getState().status).toBe("recording");
+  }),
+);
+
+test(
+  "without silenceTimeoutMs, silence never stops the recording",
+  withFakeTimers(async () => {
+    const { session, onLevel } = await startWithLevels({ maxDurationMs: Infinity });
+
+    onLevel(0.3);
+    onLevel(0.005);
+    jest.advanceTimersByTime(10 * 60_000);
+    expect(session.getState().status).toBe("recording");
+  }),
+);
+
+test(
+  "the silence stop and the duration limit end the recording once, whichever comes first",
+  withFakeTimers(async () => {
+    const quiet = await startWithLevels({ silenceTimeoutMs: 1000, maxDurationMs: 1500 });
+    quiet.onLevel(0.005);
+    jest.advanceTimersByTime(1500);
+    await settle();
+    expect(quiet.session.getState().stopReason).toBe("max-duration");
+
+    const brief = await startWithLevels({ silenceTimeoutMs: 1000, maxDurationMs: 1500 });
+    brief.onLevel(0.3);
+    brief.onLevel(0.005);
+    jest.advanceTimersByTime(1000);
+    await settle();
+    expect(brief.session.getState().stopReason).toBe("silence");
+    expect(brief.recorder.stop).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
+  }),
+);
+
+test("invalid durations and thresholds are rejected up front", () => {
+  expect(() => createSession({ maxDurationMs: Number.NaN })).toThrow(RangeError);
+  expect(() => createSession({ maxDurationMs: 0 })).toThrow(RangeError);
+  expect(() => createSession({ silenceTimeoutMs: -1 })).toThrow(RangeError);
+  expect(() => createSession({ silenceThreshold: 2 })).toThrow(RangeError);
+  expect(() => createSession({ maxDurationMs: Infinity, silenceTimeoutMs: 1500, silenceThreshold: 0 })).not.toThrow();
+});

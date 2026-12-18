@@ -515,3 +515,24 @@ test("invalid durations and thresholds are rejected up front", () => {
   expect(() => createSession({ silenceThreshold: 2 })).toThrow(RangeError);
   expect(() => createSession({ maxDurationMs: Infinity, silenceTimeoutMs: 1500, silenceThreshold: 0 })).not.toThrow();
 });
+
+test("stop() while the mic is still opening abandons the attempt and closes the mic once it opens", async () => {
+  const micOpen = deferred();
+  const { session, recorder } = createSession();
+  recorder.start.mockImplementation(() => micOpen.promise);
+
+  const starting = session.start();
+  await settle();
+  expect(session.getState().status).toBe("recording");
+
+  await session.stop();
+  expect(session.getState()).toMatchObject({ status: "idle", stopReason: null });
+  expect(recorder.stop).not.toHaveBeenCalled();
+  expect(warnSpy).toHaveBeenCalled();
+
+  const cancelsBefore = recorder.cancel.mock.calls.length;
+  micOpen.resolve();
+  await starting;
+  expect(recorder.cancel.mock.calls.length).toBeGreaterThan(cancelsBefore);
+  expect(session.getState().status).toBe("idle");
+});

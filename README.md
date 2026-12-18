@@ -37,7 +37,7 @@ function ShoppingList() {
 
 ### Status values
 
-`status` is one of `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. The first call to `start()` downloads/initializes the model (can take 10–60s+ on a cold cache) before the microphone ever opens — `"loading-model"` covers that window so the UI can show a distinct state instead of a false "recording". Calling `stop()`/`cancel()` during `"loading-model"` is safe: status goes back to `"idle"` right away, a `console.warn` is logged, and the mic is never opened once loading finishes. `cancel()` also discards a recording or transcription in progress.
+`status` is one of `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. The first call to `start()` downloads/initializes the model (can take 10–60s+ on a cold cache) before the microphone ever opens — `"loading-model"` covers that window so the UI can show a distinct state instead of a false "recording". Calling `stop()`/`cancel()` during `"loading-model"` is safe: status goes back to `"idle"` right away, a `console.warn` is logged, and the mic is never opened once loading finishes. The same goes for `stop()` while the mic is still opening (e.g. the permission prompt is showing): nothing was recorded, so the attempt is dropped and the mic closes as soon as it opens. `cancel()` also discards a recording or transcription in progress.
 
 ### How commands are matched
 

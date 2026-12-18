@@ -102,7 +102,8 @@ const INITIAL_STATE: VoiceSessionState = Object.freeze({
  *   `stop()` while the mic is still opening: it closes as soon as it opens.
  * - `cancel()` also discards a recording or transcription in progress.
  * - `dispose()` releases the mic, drops all listeners and turns every later call into a
- *   no-op. It does not free the model: call the transcriber's own `dispose()` for that.
+ *   no-op. It does not free the model, which the next session can reuse: call
+ *   `unloadModel()` for that.
  */
 export class VoiceSession {
   static readonly initialState: VoiceSessionState = INITIAL_STATE;

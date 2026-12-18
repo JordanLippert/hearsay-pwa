@@ -93,7 +93,7 @@ On touch screens it is styled with `touch-action: none`, `user-select: none` (pl
 | `silenceTimeoutMs` | Hands-free mode, off by default: once the user has spoken, the recording stops by itself after this many ms below `silenceThreshold`, with `stopReason: "silence"`. Silence before the first word never stops it, so a slow start isn't cut off. |
 | `silenceThreshold` | Mic level (`0`-`1`) above which the user counts as speaking. Default `0.02`: in the demo, silence measured 0.005-0.011 and speech 0.03-0.4. Raise it in noisy places. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackConstraints) for the mic. By default the mic opens with `echoCancellation`, `noiseSuppression` and `autoGainControl` on and `channelCount: 1`; this option replaces those defaults entirely (e.g. `{ deviceId: "..." }` alone turns them off). Compared by value, so an inline object is fine; a different value creates a new session. Ignored when `recorder` is given. `AudioRecorder` takes it too: `new AudioRecorder({ audioConstraints })`. |
-| `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform`, e.g. to share one loaded model between components. Pass stable instances: in `useVoiceCommand`, changing any option other than `intents` creates a new session. |
+| `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform` with your own. Pass stable instances: in `useVoiceCommand`, changing any option other than `intents` creates a new session. |
 
 ### Hands-free commands
 
@@ -143,7 +143,7 @@ button.onpointerup = () => session.stop();
 session.dispose();
 ```
 
-`getState()` returns the fields listed in [`useVoiceCommand` return values](#usevoicecommand-return-values) (everything except the three methods), as a new object on every change. `dispose()` does not free the model; call `dispose()` on your own `TranscriptionEngine` for that.
+`getState()` returns the fields listed in [`useVoiceCommand` return values](#usevoicecommand-return-values) (everything except the three methods), as a new object on every change. `dispose()` does not free the model: every `TranscriptionEngine` in the page shares loaded models by model id, so the next session with the same `model` (another voice screen, or a remount) starts without loading it again. To free it, call `unloadModel(model)` (or `dispose()` on a `TranscriptionEngine`, which does the same); every session using that model loads it again on its next `start()`.
 
 ## Installing (no npm registry yet)
 

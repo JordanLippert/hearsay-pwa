@@ -1,2 +1,2 @@
 [test]
-preload = ["./packages/react/happydom.setup.ts"]
+preload = ["./packages/core/tests/mock-transformers.setup.ts", "./packages/react/happydom.setup.ts"]

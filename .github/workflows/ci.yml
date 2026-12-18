@@ -21,6 +21,8 @@ jobs:
       - run: bun install
       - run: bun run typecheck
       - run: bun test packages
+      # Builds the package and checks the tarball contents and every exports entry.
+      - run: bun run check:package
 
   e2e:
     runs-on: ubuntu-latest

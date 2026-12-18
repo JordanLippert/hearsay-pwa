@@ -1,4 +1,4 @@
-export { useVoiceCommand } from "./useVoiceCommand";
-export type { UseVoiceCommandOptions, VoiceCommandStatus } from "./useVoiceCommand";
-export { VoiceButton } from "./VoiceButton";
-export type { VoiceButtonProps, VoiceButtonMode } from "./VoiceButton";
+export { useVoiceCommand } from "./useVoiceCommand.js";
+export type { UseVoiceCommandOptions, VoiceCommandStatus } from "./useVoiceCommand.js";
+export { VoiceButton } from "./VoiceButton.js";
+export type { VoiceButtonProps, VoiceButtonMode } from "./VoiceButton.js";

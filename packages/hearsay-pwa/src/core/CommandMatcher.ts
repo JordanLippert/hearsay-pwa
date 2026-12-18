@@ -1,4 +1,4 @@
-import type { IntentDefinition, VoiceResult } from "./types";
+import type { IntentDefinition, VoiceResult } from "./types.js";
 
 interface CompiledPattern {
   intent: string;

@@ -4,9 +4,11 @@
   "license": "MIT",
   "workspaces": ["packages/*", "e2e/demo"],
   "scripts": {
+    "build": "bun run --cwd packages/hearsay-pwa build",
     "test": "bun test packages",
     "typecheck": "tsc --noEmit -p packages/hearsay-pwa",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts"
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "check:package": "bun run --cwd packages/hearsay-pwa check:package"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

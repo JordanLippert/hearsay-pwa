@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5173 --strictPort"
+    "dev": "bun run --cwd ../../packages/hearsay-pwa build && vite --port 5173 --strictPort"
   },
   "dependencies": {
     "hearsay-pwa": "workspace:*",

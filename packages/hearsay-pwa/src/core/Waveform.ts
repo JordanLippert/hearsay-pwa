@@ -1,4 +1,4 @@
-import { WaveformError } from "./errors";
+import { WaveformError } from "./errors.js";
 
 /**
  * Summarizes an audio Blob into `barCount` RMS-amplitude bars (0-1).

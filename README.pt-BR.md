@@ -37,7 +37,7 @@ function ShoppingList() {
 
 ### Valores de status
 
-`status` é um de `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. A primeira chamada de `start()` baixa/inicializa o modelo (pode levar 10–60s+ com cache frio) antes do microfone abrir — `"loading-model"` cobre essa janela pra UI mostrar um estado distinto em vez de um falso "gravando". Chamar `stop()`/`cancel()` durante `"loading-model"` é seguro: o status volta para `"idle"` na hora, um `console.warn` é logado e o mic nunca abre depois que o carregamento termina. O mesmo vale para `stop()` enquanto o mic ainda está abrindo (ex.: o pedido de permissão está na tela): nada foi gravado, então a tentativa é descartada e o mic fecha assim que abre. `cancel()` também descarta uma gravação ou transcrição em andamento.
+`status` é um de `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. A primeira chamada de `start()` baixa/inicializa o modelo (pode levar 10–60s+ com cache frio; o próprio `@huggingface/transformers` só é baixado nessa hora, então os bundlers o deixam fora do bundle inicial do app sem nenhuma configuração) antes do microfone abrir — `"loading-model"` cobre essa janela pra UI mostrar um estado distinto em vez de um falso "gravando". Chamar `stop()`/`cancel()` durante `"loading-model"` é seguro: o status volta para `"idle"` na hora, um `console.warn` é logado e o mic nunca abre depois que o carregamento termina. O mesmo vale para `stop()` enquanto o mic ainda está abrindo (ex.: o pedido de permissão está na tela): nada foi gravado, então a tentativa é descartada e o mic fecha assim que abre. `cancel()` também descarta uma gravação ou transcrição em andamento.
 
 ### Como os comandos são reconhecidos
 

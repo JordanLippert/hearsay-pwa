@@ -37,6 +37,21 @@ for (const [subpath, target] of Object.entries(manifest.exports)) {
   }
 }
 
+// @huggingface/transformers (and its ONNX runtime) must stay out of an app's initial
+// bundle: the compiled output may only import it dynamically, so bundlers split it into
+// its own chunk.
+const TRANSFORMERS = "@huggingface/transformers";
+// `import x from`, `import "…"` and `export … from`, but not a dynamic `import("…")`.
+const staticImport = new RegExp(`(^|\\n)\\s*(import(?!\\s*\\()|export)\\b[^;]*?["']${TRANSFORMERS}["']`);
+let dynamicImports = 0;
+for (const path of packed) {
+  if (!path.endsWith(".js")) continue;
+  const code = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  if (staticImport.test(code)) problems.push(`${path} imports ${TRANSFORMERS} statically`);
+  if (code.includes(`import("${TRANSFORMERS}")`)) dynamicImports++;
+}
+if (dynamicImports === 0) problems.push(`no dynamic import("${TRANSFORMERS}") found in the compiled output`);
+
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);

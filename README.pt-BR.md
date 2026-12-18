@@ -94,7 +94,7 @@ Em tela de toque ele vem com `touch-action: none`, `user-select: none` (e `-webk
 | `silenceTimeoutMs` | Modo mãos-livres, desligado por padrão: depois que o usuário falou, a gravação para sozinha após esse tanto de ms abaixo de `silenceThreshold`, com `stopReason: "silence"`. Silêncio antes da primeira palavra nunca para a gravação, então quem demora a começar não é cortado. |
 | `silenceThreshold` | Nível do microfone (`0`-`1`) acima do qual o usuário conta como falando. Padrão `0.02`: no demo, o silêncio mediu 0,005-0,011 e a fala 0,03-0,4. Aumente em lugares barulhentos. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/pt-BR/docs/Web/API/MediaTrackConstraints) do microfone. Por padrão o microfone abre com `echoCancellation`, `noiseSuppression` e `autoGainControl` ligados e `channelCount: 1`; esta opção substitui esses padrões por inteiro (ex.: só `{ deviceId: "..." }` desliga todos). Comparado por valor, então objeto inline funciona; um valor diferente cria uma sessão nova. Ignorado quando `recorder` é passado. O `AudioRecorder` também aceita: `new AudioRecorder({ audioConstraints })`. |
-| `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos pelos seus. Passe instâncias estáveis: no `useVoiceCommand`, mudar qualquer opção que não seja `intents` cria uma sessão nova. |
+| `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos pelos seus, como um [transcriber em worker](#transcrevendo-num-web-worker). Passe instâncias estáveis: no `useVoiceCommand`, mudar qualquer opção que não seja `intents` cria uma sessão nova. |
 
 ### Comandos mãos-livres
 
@@ -141,6 +141,45 @@ if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
   await navigator.storage.persist(); // resolve para true se o navegador aceitou
 }
 ```
+
+### Transcrevendo num Web Worker
+
+Por padrão o Whisper roda na thread principal da página, e carregá-lo ou rodá-lo pode congelar a UI. Na demo, no Chrome de desktop, o frame mais longo levou 861 ms durante a carga do modelo e 263 ms durante a transcrição; com um worker, 32 ms e 35 ms. Em celulares é pior. Para tirar o Whisper da thread principal:
+
+1. Adicione um módulo de worker ao seu app. É uma linha:
+
+   ```ts
+   // src/voice.worker.ts
+   import "hearsay-pwa/worker";
+   ```
+
+2. Crie o worker e um transcriber uma vez, fora dos componentes, e passe-o como `transcriber`. O modelo e o idioma vão para o `createWorkerTranscriber`:
+
+   ```tsx
+   import { createWorkerTranscriber } from "hearsay-pwa";
+   import { useVoiceCommand } from "hearsay-pwa/react";
+
+   const transcriber = createWorkerTranscriber(
+     new Worker(new URL("./voice.worker.ts", import.meta.url), { type: "module" }),
+     { language: "portuguese" },
+   );
+
+   function VoiceScreen() {
+     const voice = useVoiceCommand({ transcriber, intents, preload: true });
+     // ...
+   }
+   ```
+
+3. Com Vite, gere os workers como módulos ES: o worker carrega o `@huggingface/transformers` sob demanda, o que o formato padrão de worker do Vite (`"iife"`) não consegue dividir.
+
+   ```ts
+   // vite.config.ts
+   export default defineConfig({ worker: { format: "es" } });
+   ```
+
+O arquivo do worker fica no seu app, não no hearsay-pwa, porque os bundlers geram um worker quando encontram `new Worker(new URL("./arquivo", import.meta.url))` no seu código; um worker iniciado de dentro de um pacote em `node_modules` não é detectado de forma confiável. A biblioteca fornece o código, e o seu arquivo de uma linha deixa o seu bundler gerá-lo.
+
+Progresso, resultados e erros se comportam como no engine embutido (uma carga que falha continua sendo um `ModelLoadError`). A gravação é decodificada na página, já que workers não têm Web Audio, e as amostras são transferidas para o worker. Vários transcribers podem compartilhar um worker, por exemplo um por idioma, e com ele os modelos que ele carregou. Os modelos carregados no worker vivem lá: para aquecer um na abertura do app, chame `transcriber.load()` em vez de carregar um `TranscriptionEngine` na página, e para liberá-lo, encerre o worker.
 
 ## Sem React: `VoiceSession`
 

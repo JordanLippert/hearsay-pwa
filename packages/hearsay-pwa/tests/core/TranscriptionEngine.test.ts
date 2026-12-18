@@ -259,3 +259,13 @@ test("a failed load is not shared: the next engine retries", async () => {
   await new TranscriptionEngine().load();
   expect(pipelineFn).toHaveBeenCalledTimes(3);
 });
+
+test("transcribe() takes 16 kHz PCM samples as they are", async () => {
+  const { TranscriptionEngine } = await freshEngineModule();
+  const engine = new TranscriptionEngine();
+  await engine.load();
+  const samples = new Float32Array([0.3, 0.4]);
+  await engine.transcribe(samples);
+  expect(readAudioFn).not.toHaveBeenCalled();
+  expect(transcribeFn.mock.calls[0][0]).toBe(samples);
+});

@@ -65,6 +65,10 @@ Se você já tem sua própria lógica de parsing de comandos e não precisa do `
 - `mode="press-release"` — `onStart`/`onStop` disparam no press/release.
 - `mode="press-drag-lock"` — arrastar o ponteiro pra cima passando `lockThreshold` px (padrão `80`) trava a gravação ao soltar; `onLockChange?.(true)` dispara uma vez, e a UI de região de trava do próprio consumidor fica responsável por chamar `stop()` pra encerrar (não tem caminho de destravar embutido).
 
+O `VoiceButton` renderiza um `<button type="button">` simples e repassa toda prop nativa de botão (`aria-label`, `disabled`, `id`, `data-*`...). Seus próprios handlers de pointer, teclado e `onContextMenu` rodam antes dos dele. Enquanto `disabled`, ele nunca chama `onStart`, e desabilitar durante um toque segurado encerra o toque com `onStop`.
+
+Em tela de toque ele vem com `touch-action: none`, `user-select: none` (e `-webkit-user-select`) e `-webkit-touch-callout: none`, e cancela o evento `contextmenu`: arrastar pra cima pra travar não rola a página (o que cancelaria a gravação), e o toque longo não seleciona texto nem abre o menu de callout do iOS. Seu `style` é mesclado por cima desses padrões.
+
 ### Opções
 
 `useVoiceCommand` recebe as mesmas opções que `VoiceSession`:

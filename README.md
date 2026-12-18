@@ -65,6 +65,10 @@ If you already have your own command-parsing logic and don't need `CommandMatche
 - `mode="press-release"` — `onStart`/`onStop` fire on press/release.
 - `mode="press-drag-lock"` — dragging the pointer up past `lockThreshold` px (default `80`) locks the recording on release; `onLockChange?.(true)` fires once, and the consumer's own lock-region UI is responsible for calling `stop()` to end it (there's no built-in unlock path).
 
+`VoiceButton` renders a plain `<button type="button">` and passes through every native button prop (`aria-label`, `disabled`, `id`, `data-*`...). Your own pointer, keyboard and `onContextMenu` handlers run before its own. While `disabled`, it never calls `onStart`, and disabling it during a held press ends the press with `onStop`.
+
+On touch screens it is styled with `touch-action: none`, `user-select: none` (plus `-webkit-user-select`) and `-webkit-touch-callout: none`, and it prevents the `contextmenu` event: dragging up to lock doesn't scroll the page (which would cancel the recording), and a long press doesn't select text or open the iOS callout menu. Your `style` is merged over these defaults.
+
 ### Options
 
 `useVoiceCommand` takes the same options as `VoiceSession`:

@@ -7,8 +7,7 @@
 export type VoiceResult =
   | { status: "no_speech" }
   | { status: "no_match"; text: string }
-  | { status: "matched"; text: string; intent: string; params: Record<string, string> }
-  | { status: "unknown" };
+  | { status: "matched"; text: string; intent: string; params: Record<string, string> };
 
 export interface IntentDefinition {
   intent: string;

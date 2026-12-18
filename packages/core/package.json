@@ -6,6 +6,6 @@
   "types": "./src/index.ts",
   "license": "MIT",
   "dependencies": {
-    "@huggingface/transformers": "^3.0.0"
+    "@huggingface/transformers": "^4.3.2"
   }
 }

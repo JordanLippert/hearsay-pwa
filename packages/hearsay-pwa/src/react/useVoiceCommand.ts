@@ -10,13 +10,19 @@ const getInitialState = () => VoiceSession.initialState;
 /**
  * React binding for `VoiceSession` (see its docs for the full lifecycle). A session is
  * created on mount and disposed on unmount, which releases the mic. Changing `model`,
- * `language`, `waveformBars`, `recorder`, `transcriber` or `computeWaveform` replaces
- * the session, so pass stable values for the adapters (module constants or memoized
- * instances). `intents` can change freely: the latest value is used for the next match.
+ * `language`, `waveformBars`, `audioConstraints`, `recorder`, `transcriber` or
+ * `computeWaveform` replaces the session, so pass stable values for the adapters
+ * (module constants or memoized instances). `audioConstraints` is compared by value, so
+ * an inline object literal is fine. `intents` can change freely: the latest value is
+ * used for the next match.
  */
 export function useVoiceCommand(options: UseVoiceCommandOptions) {
-  const { intents, model, language, waveformBars, recorder, transcriber, computeWaveform } = options;
+  const { intents, model, language, waveformBars, audioConstraints, recorder, transcriber, computeWaveform } =
+    options;
   const [session, setSession] = useState<VoiceSession | null>(null);
+  // Constraints are plain data, usually written inline: compare them by value so a new
+  // but equal object on each render doesn't replace the session.
+  const audioConstraintsKey = audioConstraints === undefined ? undefined : JSON.stringify(audioConstraints);
 
   // Created in an effect rather than during render: StrictMode's mount, unmount, mount
   // sequence then gets a fresh session instead of reusing the disposed one. Rendering
@@ -27,13 +33,14 @@ export function useVoiceCommand(options: UseVoiceCommandOptions) {
       model,
       language,
       waveformBars,
+      audioConstraints: audioConstraintsKey === undefined ? undefined : JSON.parse(audioConstraintsKey),
       recorder,
       transcriber,
       computeWaveform,
     });
     setSession(created);
     return () => created.dispose();
-  }, [model, language, waveformBars, recorder, transcriber, computeWaveform]);
+  }, [model, language, waveformBars, audioConstraintsKey, recorder, transcriber, computeWaveform]);
 
   useEffect(() => {
     session?.setIntents(intents);

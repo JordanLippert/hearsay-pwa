@@ -95,3 +95,18 @@ test("intents passed after the first render are used for matching", async () => 
 
   expect(result.current.result).toMatchObject({ status: "matched", intent: "add_item" });
 });
+
+test("an inline audioConstraints object does not replace the session on every render", async () => {
+  const adapters = createAdapters();
+  const { result, rerender } = renderHook(() =>
+    useVoiceCommand({ intents: INTENTS, ...adapters, audioConstraints: { deviceId: "usb-mic" } }),
+  );
+
+  await act(async () => {
+    await result.current.start();
+  });
+  rerender();
+
+  expect(result.current.status).toBe("recording");
+  expect(adapters.recorder.cancel).not.toHaveBeenCalled();
+});

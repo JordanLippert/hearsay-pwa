@@ -1,11 +1,33 @@
 import { MicPermissionError } from "./errors.js";
 
+// Clean speech for transcription: the browser's echo cancellation, noise suppression
+// and gain control, on one channel (Whisper is mono anyway).
+const DEFAULT_AUDIO_CONSTRAINTS: MediaTrackConstraints = Object.freeze({
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+  channelCount: 1,
+});
+
+export interface AudioRecorderOptions {
+  /**
+   * Mic constraints passed to `getUserMedia`. Replaces the defaults entirely
+   * (`echoCancellation`, `noiseSuppression` and `autoGainControl` on, `channelCount: 1`).
+   */
+  audioConstraints?: MediaTrackConstraints;
+}
+
 export class AudioRecorder {
+  private readonly audioConstraints: MediaTrackConstraints;
   private mediaRecorder: MediaRecorder | null = null;
   private chunks: Blob[] = [];
   private stream: MediaStream | null = null;
   private audioContext: AudioContext | null = null;
   private levelFrameId: number | null = null;
+
+  constructor(options: AudioRecorderOptions = {}) {
+    this.audioConstraints = options.audioConstraints ?? DEFAULT_AUDIO_CONSTRAINTS;
+  }
 
   async start(onLevel?: (level: number) => void): Promise<void> {
     if (this.mediaRecorder && this.mediaRecorder.state === "recording") {
@@ -13,9 +35,7 @@ export class AudioRecorder {
     }
 
     try {
-      this.stream = (await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      })) as MediaStream;
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: this.audioConstraints });
     } catch (cause) {
       throw new MicPermissionError("Microphone permission denied or unavailable", { cause });
     }

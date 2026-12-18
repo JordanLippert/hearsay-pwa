@@ -8,6 +8,7 @@ export type {
 } from "./VoiceSession.js";
 export { CommandMatcher } from "./CommandMatcher.js";
 export { AudioRecorder } from "./AudioRecorder.js";
+export type { AudioRecorderOptions } from "./AudioRecorder.js";
 export { TranscriptionEngine } from "./TranscriptionEngine.js";
 export type { ModelLoadProgress, TranscriptionEngineOptions } from "./TranscriptionEngine.js";
 export type { VoiceResult, IntentDefinition } from "./types.js";

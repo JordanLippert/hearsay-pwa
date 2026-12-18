@@ -30,7 +30,7 @@ jobs:
     # signal. Gated to manual trigger; run locally (bun run test:e2e) instead.
     if: github.event_name == 'workflow_dispatch'
     container:
-      image: mcr.microsoft.com/playwright:v1.61.1-jammy
+      image: mcr.microsoft.com/playwright:v1.66.1-jammy
     steps:
       - uses: actions/checkout@v7
       - run: apt-get update && apt-get install -y unzip

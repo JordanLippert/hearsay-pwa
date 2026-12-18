@@ -1,6 +1,6 @@
 // packages/core/tests/AudioRecorder.test.ts
 import { test, expect, beforeEach, afterAll, spyOn } from "bun:test";
-import { MicPermissionError } from "../src/types";
+import { MicPermissionError } from "../src/errors";
 
 // Bun runs all test files in one process, so globalThis mutations below would
 // otherwise leak into files that run after this one (e.g. React component

@@ -1,6 +1,6 @@
 // packages/core/src/TranscriptionEngine.ts
 import { pipeline, read_audio } from "@huggingface/transformers";
-import { ModelLoadError } from "./types";
+import { ModelLoadError } from "./errors";
 
 export interface ModelLoadProgress {
   status: string;

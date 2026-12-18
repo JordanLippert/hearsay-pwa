@@ -1,4 +1,4 @@
-import { MicPermissionError } from "./types";
+import { MicPermissionError } from "./errors";
 
 export class AudioRecorder {
   private mediaRecorder: MediaRecorder | null = null;

@@ -1,5 +1,5 @@
 import { test, expect, afterAll } from "bun:test";
-import { WaveformError } from "../src/types";
+import { WaveformError } from "../src/errors";
 
 const originalAudioContext = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
 

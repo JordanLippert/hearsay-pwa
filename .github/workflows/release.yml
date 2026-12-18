@@ -22,7 +22,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
+      # semantic-release 26 requires Node >= 26.13, and Bun reports itself as an older
+      # Node, so semantic-release runs on a real Node 26 instead of through bunx.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
       - run: bun install
-      - run: bunx semantic-release
+      - run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

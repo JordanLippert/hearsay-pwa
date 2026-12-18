@@ -1,4 +1,5 @@
 // packages/hearsay-pwa/src/core/TranscriptionEngine.ts
+import { WHISPER_SAMPLING_RATE } from "./decodeAudio.js";
 import { ModelLoadError } from "./errors.js";
 
 type Transformers = typeof import("@huggingface/transformers");
@@ -31,9 +32,6 @@ type AsrPipeline = ((
   audio: unknown,
   options?: { language?: string; task?: string },
 ) => Promise<{ text: string }>) & { dispose?: () => Promise<void> };
-
-// Whisper models expect 16kHz mono input.
-const WHISPER_SAMPLING_RATE = 16_000;
 
 // Tried in order: WebGPU when the browser has it, WASM as the universal fallback.
 const DEVICES = ["webgpu", "wasm"] as const;
@@ -121,6 +119,16 @@ async function createPipeline(model: string, onProgress: (p: ModelLoadProgress) 
   throw new ModelLoadError("Failed to load transcription model on webgpu or wasm", { cause: lastError });
 }
 
+async function readAudio(audio: Blob): Promise<Float32Array> {
+  const { read_audio } = await importTransformers();
+  const url = URL.createObjectURL(audio);
+  try {
+    return await read_audio(url, WHISPER_SAMPLING_RATE);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export class TranscriptionEngine {
   private readonly model: string;
   private readonly language?: string;
@@ -140,7 +148,11 @@ export class TranscriptionEngine {
     await loadModel(this.model, onProgress);
   }
 
-  async transcribe(audio: Blob): Promise<string> {
+  /**
+   * Transcribes a recording, or 16 kHz mono PCM samples as they are (what a worker
+   * receives, since it cannot decode audio itself).
+   */
+  async transcribe(audio: Blob | Float32Array): Promise<string> {
     const load = loads.get(this.model);
     if (!load) {
       throw new ModelLoadError(
@@ -148,16 +160,9 @@ export class TranscriptionEngine {
       );
     }
     const transcriber = await load.pipeline;
-    const { read_audio } = await importTransformers();
     // The pipeline's WhisperFeatureExtractor requires raw PCM samples
     // (Float32Array), not the recorder's encoded Blob.
-    const url = URL.createObjectURL(audio);
-    let samples: Float32Array;
-    try {
-      samples = await read_audio(url, WHISPER_SAMPLING_RATE);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    const samples = audio instanceof Float32Array ? audio : await readAudio(audio);
     const output = await transcriber(samples, { language: this.language, task: "transcribe" });
     return output.text.trim();
   }

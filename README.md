@@ -94,7 +94,7 @@ On touch screens it is styled with `touch-action: none`, `user-select: none` (pl
 | `silenceTimeoutMs` | Hands-free mode, off by default: once the user has spoken, the recording stops by itself after this many ms below `silenceThreshold`, with `stopReason: "silence"`. Silence before the first word never stops it, so a slow start isn't cut off. |
 | `silenceThreshold` | Mic level (`0`-`1`) above which the user counts as speaking. Default `0.02`: in the demo, silence measured 0.005-0.011 and speech 0.03-0.4. Raise it in noisy places. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackConstraints) for the mic. By default the mic opens with `echoCancellation`, `noiseSuppression` and `autoGainControl` on and `channelCount: 1`; this option replaces those defaults entirely (e.g. `{ deviceId: "..." }` alone turns them off). Compared by value, so an inline object is fine; a different value creates a new session. Ignored when `recorder` is given. `AudioRecorder` takes it too: `new AudioRecorder({ audioConstraints })`. |
-| `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform` with your own. Pass stable instances: in `useVoiceCommand`, changing any option other than `intents` creates a new session. |
+| `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform` with your own, such as a [worker transcriber](#transcribing-in-a-web-worker). Pass stable instances: in `useVoiceCommand`, changing any option other than `intents` creates a new session. |
 
 ### Hands-free commands
 
@@ -141,6 +141,45 @@ if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
   await navigator.storage.persist(); // resolves to true if the browser agreed
 }
 ```
+
+### Transcribing in a Web Worker
+
+By default Whisper runs on the page's main thread, and loading or running it can freeze the UI. In the demo on desktop Chrome, the longest frame took 861 ms while the model loaded and 263 ms while it transcribed; with a worker, 32 ms and 35 ms. Phones fare worse. To move Whisper off the main thread:
+
+1. Add a worker module to your app. It is one line:
+
+   ```ts
+   // src/voice.worker.ts
+   import "hearsay-pwa/worker";
+   ```
+
+2. Create the worker and a transcriber once, outside your components, and pass it as `transcriber`. The model and language go to `createWorkerTranscriber`:
+
+   ```tsx
+   import { createWorkerTranscriber } from "hearsay-pwa";
+   import { useVoiceCommand } from "hearsay-pwa/react";
+
+   const transcriber = createWorkerTranscriber(
+     new Worker(new URL("./voice.worker.ts", import.meta.url), { type: "module" }),
+     { language: "portuguese" },
+   );
+
+   function VoiceScreen() {
+     const voice = useVoiceCommand({ transcriber, intents, preload: true });
+     // ...
+   }
+   ```
+
+3. With Vite, build workers as ES modules: the worker loads `@huggingface/transformers` on demand, which Vite's default `"iife"` worker format cannot split.
+
+   ```ts
+   // vite.config.ts
+   export default defineConfig({ worker: { format: "es" } });
+   ```
+
+The worker file lives in your app, not in hearsay-pwa, because bundlers build a worker when they find `new Worker(new URL("./file", import.meta.url))` in your source; a worker started from inside a package in `node_modules` is not picked up reliably. The library ships the code, and your one-line file lets your bundler build it.
+
+Progress, results and errors behave as with the built-in engine (a failed load is still a `ModelLoadError`). The recording is decoded on the page, since workers have no Web Audio, and its samples are transferred to the worker. Several transcribers can share one worker, for example one per language, and with it the models it has loaded. Models loaded in the worker live there: to warm one at app start, call `transcriber.load()` rather than loading a `TranscriptionEngine` on the page, and to free it, terminate the worker.
 
 ## Without React: `VoiceSession`
 

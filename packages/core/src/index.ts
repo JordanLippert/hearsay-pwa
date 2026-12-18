@@ -1,3 +1,11 @@
+export { VoiceSession } from "./VoiceSession";
+export type {
+  VoiceSessionOptions,
+  VoiceSessionState,
+  VoiceSessionStatus,
+  Recorder,
+  Transcriber,
+} from "./VoiceSession";
 export { CommandMatcher } from "./CommandMatcher";
 export { AudioRecorder } from "./AudioRecorder";
 export { TranscriptionEngine } from "./TranscriptionEngine";

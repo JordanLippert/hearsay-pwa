@@ -1,0 +1,199 @@
+import { AudioRecorder } from "./AudioRecorder";
+import { CommandMatcher } from "./CommandMatcher";
+import { TranscriptionEngine, type ModelLoadProgress } from "./TranscriptionEngine";
+import { computeWaveform } from "./Waveform";
+import type { IntentDefinition, VoiceResult } from "./types";
+
+export type VoiceSessionStatus = "idle" | "loading-model" | "recording" | "transcribing" | "done";
+
+export interface VoiceSessionState {
+  readonly status: VoiceSessionStatus;
+  /** The matched command, set once `status` is `"done"`. */
+  readonly result: VoiceResult | null;
+  /** Why the last attempt failed (`MicPermissionError`, `ModelLoadError`, ...). Cleared by `start()`. */
+  readonly error: Error | null;
+  /** Model download/init progress. `null` until the first `start()`. */
+  readonly loadProgress: ModelLoadProgress | null;
+  /** Live mic amplitude (0-1) while `"recording"`, 0 otherwise. */
+  readonly level: number;
+  /** Bar heights (0-1) summarizing the recording, set once `"done"`. `null` if decoding failed. */
+  readonly waveform: number[] | null;
+  /** The recorded audio, set as soon as the recording stops. */
+  readonly audioBlob: Blob | null;
+}
+
+/** What a `VoiceSession` needs to capture audio. `AudioRecorder` is the browser implementation. */
+export interface Recorder {
+  start(onLevel?: (level: number) => void): Promise<void>;
+  stop(): Promise<Blob>;
+  cancel(): void;
+}
+
+/** What a `VoiceSession` needs to turn audio into text. `TranscriptionEngine` is the Whisper implementation. */
+export interface Transcriber {
+  load(onProgress?: (p: ModelLoadProgress) => void): Promise<void>;
+  transcribe(audio: Blob): Promise<string>;
+}
+
+export interface VoiceSessionOptions {
+  intents: IntentDefinition[];
+  /** Whisper model id, default `onnx-community/whisper-tiny`. Ignored when `transcriber` is given. */
+  model?: string;
+  /** Spoken language for Whisper (it does not auto-detect). Ignored when `transcriber` is given. */
+  language?: string;
+  /** Number of bars in `waveform`. Default 50. */
+  waveformBars?: number;
+  /** Replaces the default `AudioRecorder`. */
+  recorder?: Recorder;
+  /** Replaces the default `TranscriptionEngine`, e.g. to share one loaded model between sessions. */
+  transcriber?: Transcriber;
+  /** Replaces the default `computeWaveform`. */
+  computeWaveform?: (audio: Blob, barCount: number) => Promise<number[]>;
+}
+
+const INITIAL_STATE: VoiceSessionState = Object.freeze({
+  status: "idle",
+  result: null,
+  error: null,
+  loadProgress: null,
+  level: 0,
+  waveform: null,
+  audioBlob: null,
+});
+
+/**
+ * One voice-command loop: load the model, record, transcribe, match the text against
+ * the intents. Framework-agnostic: read the state with `getState()` and observe it with
+ * `subscribe()`; every change produces a new state object.
+ *
+ * - `start()` does nothing unless the status is `"idle"` or `"done"`. The first call
+ *   loads the model (`"loading-model"`) before the mic opens.
+ * - `stop()` or `cancel()` during `"loading-model"` abandons the attempt: the status goes
+ *   back to `"idle"`, a `console.warn` is logged, and the mic never opens.
+ * - `cancel()` also discards a recording or transcription in progress.
+ * - `dispose()` releases the mic, drops all listeners and turns every later call into a
+ *   no-op. It does not free the model: call the transcriber's own `dispose()` for that.
+ */
+export class VoiceSession {
+  static readonly initialState: VoiceSessionState = INITIAL_STATE;
+
+  private state: VoiceSessionState = INITIAL_STATE;
+  private readonly listeners = new Set<() => void>();
+  private readonly recorder: Recorder;
+  private readonly transcriber: Transcriber;
+  private readonly computeWaveform: (audio: Blob, barCount: number) => Promise<number[]>;
+  private readonly waveformBars: number;
+  private readonly matcher: CommandMatcher;
+  // Bumped by start(), cancel(), stop()-while-loading and dispose(). Async work belonging
+  // to an older attempt compares its own number against it and drops its results.
+  private attempt = 0;
+  private disposed = false;
+
+  constructor(options: VoiceSessionOptions) {
+    this.recorder = options.recorder ?? new AudioRecorder();
+    this.transcriber =
+      options.transcriber ?? new TranscriptionEngine({ model: options.model, language: options.language });
+    this.computeWaveform = options.computeWaveform ?? computeWaveform;
+    this.waveformBars = options.waveformBars ?? 50;
+    this.matcher = new CommandMatcher(options.intents);
+  }
+
+  getState = (): VoiceSessionState => this.state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  async start(): Promise<void> {
+    const { status } = this.state;
+    if (this.disposed || (status !== "idle" && status !== "done")) return;
+    const attempt = ++this.attempt;
+    this.update({ status: "loading-model", result: null, error: null, waveform: null, audioBlob: null });
+    try {
+      await this.transcriber.load((loadProgress) => this.update({ loadProgress }));
+      if (attempt !== this.attempt) return;
+
+      this.update({ status: "recording" });
+      await this.recorder.start((level) => {
+        if (attempt === this.attempt && this.state.status === "recording") this.update({ level });
+      });
+      // Cancelled or disposed while the mic permission prompt was still open: the mic
+      // opened for an attempt nobody wants anymore.
+      if (attempt !== this.attempt) this.recorder.cancel();
+    } catch (err) {
+      if (attempt === this.attempt) this.fail(err);
+    }
+  }
+
+  async stop(): Promise<void> {
+    const { status } = this.state;
+    if (this.disposed) return;
+    if (status === "loading-model") {
+      console.warn(
+        "VoiceSession: stop() called before the model finished loading -- recording never started, and the mic will not open for this attempt.",
+      );
+      this.abandon();
+      return;
+    }
+    if (status !== "recording") return;
+
+    const attempt = this.attempt;
+    this.update({ status: "transcribing", level: 0 });
+    try {
+      const audioBlob = await this.recorder.stop();
+      if (attempt !== this.attempt) return;
+      this.update({ audioBlob });
+
+      // Both only read the audio: run them concurrently instead of paying their latency twice.
+      const [waveform, text] = await Promise.allSettled([
+        this.computeWaveform(audioBlob, this.waveformBars),
+        this.transcriber.transcribe(audioBlob),
+      ]);
+      if (attempt !== this.attempt) return;
+
+      // The waveform is a visual nicety: its failure never blocks the transcription.
+      this.update({ waveform: waveform.status === "fulfilled" ? waveform.value : null });
+      if (text.status === "rejected") throw text.reason;
+      this.update({ status: "done", result: this.matcher.match(text.value) });
+    } catch (err) {
+      if (attempt === this.attempt) this.fail(err);
+    }
+  }
+
+  cancel(): void {
+    if (this.disposed) return;
+    if (this.state.status === "loading-model") {
+      console.warn(
+        "VoiceSession: cancel() called before the model finished loading -- recording never started, and the mic will not open for this attempt.",
+      );
+    }
+    this.abandon();
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.attempt++;
+    this.recorder.cancel();
+    this.disposed = true;
+    this.listeners.clear();
+  }
+
+  private abandon(): void {
+    this.attempt++;
+    this.recorder.cancel();
+    this.update({ status: "idle", level: 0 });
+  }
+
+  private fail(err: unknown): void {
+    this.update({ status: "idle", level: 0, error: err instanceof Error ? err : new Error(String(err)) });
+  }
+
+  private update(patch: Partial<VoiceSessionState>): void {
+    if (this.disposed) return;
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+}

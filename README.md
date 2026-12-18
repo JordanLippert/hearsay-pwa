@@ -39,6 +39,16 @@ function ShoppingList() {
 
 `status` is one of `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. The first call to `start()` downloads/initializes the model (can take 10–60s+ on a cold cache) before the microphone ever opens — `"loading-model"` covers that window so the UI can show a distinct state instead of a false "recording". Calling `stop()`/`cancel()` during `"loading-model"` is safe: status goes back to `"idle"` right away, a `console.warn` is logged, and the mic is never opened once loading finishes. `cancel()` also discards a recording or transcription in progress.
 
+### How commands are matched
+
+Each intent's `patterns` are tried in declaration order, and the first match wins. A `{name}` placeholder captures text into `params.name`.
+
+- Case and accents are ignored on both sides: the pattern `proxima musica` matches "Próxima música".
+- Whitespace and sentence punctuation (`. , ; : ! ? ¿ ¡ …` and dashes) at the start and end are ignored, on the pattern too: "Adicionar três maçãs." matches `adicionar {item}` with `item: "três maçãs"`. Everything else is kept, inside and at the edges: "adicionar arroz, feijão" gives `item: "arroz, feijão"`, and "volume 50%" gives `"50%"`.
+- Params are cut from the original transcription, so they keep its accents and capitalisation.
+- `text` is always the raw transcription. A transcription with nothing but punctuation is `no_speech`.
+- There is no fuzzy matching: a word Whisper hears differently won't match.
+
 ### Just the transcribed text, no intent matching
 
 If you already have your own command-parsing logic and don't need `CommandMatcher`, pass `intents: []` — every result comes back as `{ status: "no_match", text }` (or `"no_speech"` for silence), and `.text` still carries the raw transcription.

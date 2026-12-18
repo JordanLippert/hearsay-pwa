@@ -58,7 +58,7 @@ If you already have your own command-parsing logic and don't need `CommandMatche
 | `loadProgress` | Progress reported by the model download/init (`{ status, progress? }`), `null` before the first `start()`. |
 | `level` | Live mic amplitude (`0`-`1`), updated continuously while `"recording"` — drive a live waveform/bubble UI with it. |
 | `waveform` | Fixed-length bar heights (`0`-`1`) summarizing the whole recording, set once `"done"`; `null` if decoding failed (never blocks transcription). Bar count via `waveformBars` option (default `50`). |
-| `audioBlob` | The recorded `audio/webm` `Blob`, set once `"done"` — the library does not play it back; wire it to an `<audio>` element yourself if needed. |
+| `audioBlob` | The recorded `Blob`, in the format the browser recorded (`audio/webm` on Chrome, `audio/mp4` on Safari: read `audioBlob.type`), set once `"done"` — the library does not play it back; wire it to an `<audio>` element yourself if needed. |
 
 ### `VoiceButton` modes
 

@@ -3,6 +3,7 @@ export type {
   VoiceSessionOptions,
   VoiceSessionState,
   VoiceSessionStatus,
+  StopReason,
   Recorder,
   Transcriber,
 } from "./VoiceSession.js";

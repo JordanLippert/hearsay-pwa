@@ -1,4 +1,4 @@
-import { test, expect, mock, spyOn, afterEach } from "bun:test";
+import { test, expect, mock, spyOn, afterEach, jest } from "bun:test";
 import { VoiceSession, type VoiceSessionOptions } from "../../src/core/VoiceSession";
 import type { ModelLoadProgress } from "../../src/core/TranscriptionEngine";
 
@@ -294,3 +294,114 @@ test("audioConstraints is ignored when a custom recorder is injected", async () 
   expect(requested).toEqual([]);
   expect(recorder.start).toHaveBeenCalledTimes(1);
 });
+
+// Lets the promise chain started by a timer callback run to completion.
+async function settle() {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+}
+
+function withFakeTimers(run: () => Promise<void>) {
+  return async () => {
+    jest.useFakeTimers();
+    try {
+      await run();
+    } finally {
+      jest.useRealTimers();
+    }
+  };
+}
+
+test(
+  "a recording stops by itself at maxDurationMs and is transcribed like a stop()",
+  withFakeTimers(async () => {
+    const { session, recorder } = createSession({ maxDurationMs: 1000 });
+    await session.start();
+
+    jest.advanceTimersByTime(999);
+    expect(session.getState().status).toBe("recording");
+
+    jest.advanceTimersByTime(1);
+    await settle();
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(session.getState()).toMatchObject({
+      status: "done",
+      stopReason: "max-duration",
+      result: { status: "matched", intent: "add_item" },
+    });
+  }),
+);
+
+test(
+  "maxDurationMs defaults to 30 seconds, Whisper's window",
+  withFakeTimers(async () => {
+    const { session } = createSession();
+    await session.start();
+
+    jest.advanceTimersByTime(29_999);
+    expect(session.getState().status).toBe("recording");
+    jest.advanceTimersByTime(1);
+    await settle();
+    expect(session.getState().stopReason).toBe("max-duration");
+  }),
+);
+
+test(
+  "maxDurationMs: Infinity never stops the recording",
+  withFakeTimers(async () => {
+    const { session } = createSession({ maxDurationMs: Infinity });
+    await session.start();
+
+    jest.advanceTimersByTime(10 * 60_000);
+    expect(session.getState().status).toBe("recording");
+  }),
+);
+
+test("stopReason is null until a recording stops, then says who stopped it", async () => {
+  const { session } = createSession();
+  expect(session.getState().stopReason).toBeNull();
+
+  await session.start();
+  expect(session.getState().stopReason).toBeNull();
+  await session.stop();
+  expect(session.getState().stopReason).toBe("user");
+
+  await session.start();
+  expect(session.getState().stopReason).toBeNull();
+  await session.stop();
+  session.cancel();
+  expect(session.getState().stopReason).toBeNull();
+});
+
+test(
+  "stop() after an automatic stop does nothing",
+  withFakeTimers(async () => {
+    const { session, recorder } = createSession({ maxDurationMs: 1000 });
+    await session.start();
+    jest.advanceTimersByTime(1000);
+    await settle();
+
+    await session.stop();
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(session.getState().stopReason).toBe("max-duration");
+  }),
+);
+
+test(
+  "cancel() and dispose() before the limit clear the timer",
+  withFakeTimers(async () => {
+    const cancelled = createSession({ maxDurationMs: 1000 });
+    await cancelled.session.start();
+    cancelled.session.cancel();
+
+    const disposed = createSession({ maxDurationMs: 1000 });
+    await disposed.session.start();
+    disposed.session.dispose();
+
+    jest.advanceTimersByTime(5000);
+    await settle();
+    expect(cancelled.recorder.stop).not.toHaveBeenCalled();
+    expect(cancelled.session.getState()).toMatchObject({ status: "idle", stopReason: null });
+    expect(disposed.recorder.stop).not.toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBe(0);
+  }),
+);

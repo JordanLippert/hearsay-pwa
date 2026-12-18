@@ -6,6 +6,9 @@ import type { IntentDefinition, VoiceResult } from "./types.js";
 
 export type VoiceSessionStatus = "idle" | "loading-model" | "recording" | "transcribing" | "done";
 
+/** Why the last recording ended: `stop()`, the `maxDurationMs` limit, or silence. */
+export type StopReason = "user" | "max-duration" | "silence";
+
 export interface VoiceSessionState {
   readonly status: VoiceSessionStatus;
   /** The matched command, set once `status` is `"done"`. */
@@ -20,6 +23,8 @@ export interface VoiceSessionState {
   readonly waveform: number[] | null;
   /** The recorded audio, set as soon as the recording stops. */
   readonly audioBlob: Blob | null;
+  /** Why the recording ended. `null` until it does, after `cancel()`, and once `start()` is called again. */
+  readonly stopReason: StopReason | null;
 }
 
 /** What a `VoiceSession` needs to capture audio. `AudioRecorder` is the browser implementation. */
@@ -43,6 +48,12 @@ export interface VoiceSessionOptions {
   language?: string;
   /** Number of bars in `waveform`. Default 50. */
   waveformBars?: number;
+  /**
+   * A recording stops by itself after this long (from the moment the mic opens) and is
+   * transcribed as if `stop()` had been called. Default 30000: Whisper only hears the
+   * first 30 s. `Infinity` turns the limit off.
+   */
+  maxDurationMs?: number;
   /** Mic constraints for the default `AudioRecorder` (see `AudioRecorderOptions`). Ignored when `recorder` is given. */
   audioConstraints?: MediaTrackConstraints;
   /** Replaces the default `AudioRecorder`. */
@@ -61,6 +72,7 @@ const INITIAL_STATE: VoiceSessionState = Object.freeze({
   level: 0,
   waveform: null,
   audioBlob: null,
+  stopReason: null,
 });
 
 /**
@@ -85,6 +97,8 @@ export class VoiceSession {
   private readonly transcriber: Transcriber;
   private readonly computeWaveform: (audio: Blob, barCount: number) => Promise<number[]>;
   private readonly waveformBars: number;
+  private readonly maxDurationMs: number;
+  private maxDurationTimer: ReturnType<typeof setTimeout> | null = null;
   private intents: IntentDefinition[];
   // Compiled lazily on the next match, so setIntents() on every render stays cheap.
   private matcher: CommandMatcher | null = null;
@@ -99,6 +113,7 @@ export class VoiceSession {
       options.transcriber ?? new TranscriptionEngine({ model: options.model, language: options.language });
     this.computeWaveform = options.computeWaveform ?? computeWaveform;
     this.waveformBars = options.waveformBars ?? 50;
+    this.maxDurationMs = options.maxDurationMs ?? 30_000;
     this.intents = options.intents;
   }
 
@@ -122,7 +137,14 @@ export class VoiceSession {
     const { status } = this.state;
     if (this.disposed || (status !== "idle" && status !== "done")) return;
     const attempt = ++this.attempt;
-    this.update({ status: "loading-model", result: null, error: null, waveform: null, audioBlob: null });
+    this.update({
+      status: "loading-model",
+      result: null,
+      error: null,
+      waveform: null,
+      audioBlob: null,
+      stopReason: null,
+    });
     try {
       await this.transcriber.load((loadProgress) => this.update({ loadProgress }));
       if (attempt !== this.attempt) return;
@@ -133,7 +155,15 @@ export class VoiceSession {
       });
       // Cancelled or disposed while the mic permission prompt was still open: the mic
       // opened for an attempt nobody wants anymore.
-      if (attempt !== this.attempt) this.recorder.cancel();
+      if (attempt !== this.attempt) {
+        this.recorder.cancel();
+        return;
+      }
+      // Stopped while the mic was opening: nothing left to time.
+      if (this.state.status !== "recording") return;
+      if (Number.isFinite(this.maxDurationMs)) {
+        this.maxDurationTimer = setTimeout(() => void this.finish("max-duration"), this.maxDurationMs);
+      }
     } catch (err) {
       if (attempt === this.attempt) this.fail(err);
     }
@@ -149,10 +179,16 @@ export class VoiceSession {
       this.abandon();
       return;
     }
-    if (status !== "recording") return;
+    await this.finish("user");
+  }
 
+  // Ends the recording and runs it through transcription, waveform and matching:
+  // stop(), or an automatic stop. Does nothing unless a recording is in progress.
+  private async finish(stopReason: StopReason): Promise<void> {
+    if (this.disposed || this.state.status !== "recording") return;
+    this.clearTimers();
     const attempt = this.attempt;
-    this.update({ status: "transcribing", level: 0 });
+    this.update({ status: "transcribing", level: 0, stopReason });
     try {
       const audioBlob = await this.recorder.stop();
       if (attempt !== this.attempt) return;
@@ -187,6 +223,7 @@ export class VoiceSession {
 
   dispose(): void {
     if (this.disposed) return;
+    this.clearTimers();
     this.attempt++;
     this.recorder.cancel();
     this.disposed = true;
@@ -194,13 +231,20 @@ export class VoiceSession {
   }
 
   private abandon(): void {
+    this.clearTimers();
     this.attempt++;
     this.recorder.cancel();
-    this.update({ status: "idle", level: 0 });
+    this.update({ status: "idle", level: 0, stopReason: null });
   }
 
   private fail(err: unknown): void {
+    this.clearTimers();
     this.update({ status: "idle", level: 0, error: err instanceof Error ? err : new Error(String(err)) });
+  }
+
+  private clearTimers(): void {
+    if (this.maxDurationTimer !== null) clearTimeout(this.maxDurationTimer);
+    this.maxDurationTimer = null;
   }
 
   private update(patch: Partial<VoiceSessionState>): void {

@@ -68,6 +68,7 @@ If you already have your own command-parsing logic and don't need `CommandMatche
 | `loadProgress` | Progress reported by the model download/init (`{ status, progress? }`), `null` before the first `start()`. |
 | `level` | Live mic amplitude (`0`-`1`), updated continuously while `"recording"` — drive a live waveform/bubble UI with it. |
 | `waveform` | Fixed-length bar heights (`0`-`1`) summarizing the whole recording, set once `"done"`; `null` if decoding failed (never blocks transcription). Bar count via `waveformBars` option (default `50`). |
+| `stopReason` | Why the recording ended: `"user"` (`stop()`), `"max-duration"` (see `maxDurationMs`) or `"silence"` (see `silenceTimeoutMs`). `null` until a recording stops, after `cancel()`, and again on `start()`. Use it to tell the user, e.g. "recording cut at 30 s". |
 | `audioBlob` | The recorded `Blob`, in the format the browser recorded (`audio/webm` on Chrome, `audio/mp4` on Safari: read `audioBlob.type`), set once `"done"` — the library does not play it back; wire it to an `<audio>` element yourself if needed. |
 
 ### `VoiceButton` modes
@@ -88,8 +89,9 @@ On touch screens it is styled with `touch-action: none`, `user-select: none` (pl
 | `intents` | `IntentDefinition[]`. Can change between renders; the latest value is used for the next match. |
 | `model`, `language` | Whisper model id and spoken language (Whisper does not auto-detect it). |
 | `waveformBars` | Bar count of `waveform` (default `50`). |
+| `maxDurationMs` | A recording stops by itself after this long, counted from when the mic opens, and is transcribed as if `stop()` had been called, with `stopReason: "max-duration"`. Default `30000`: Whisper only hears the first 30 s of audio, so anything longer would be cut silently. `Infinity` turns the limit off. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackConstraints) for the mic. By default the mic opens with `echoCancellation`, `noiseSuppression` and `autoGainControl` on and `channelCount: 1`; this option replaces those defaults entirely (e.g. `{ deviceId: "..." }` alone turns them off). Compared by value, so an inline object is fine; a different value creates a new session. Ignored when `recorder` is given. `AudioRecorder` takes it too: `new AudioRecorder({ audioConstraints })`. |
-| `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform`, e.g. to share one loaded model between components. Pass stable instances: changing `model`, `language`, `waveformBars` or any of these creates a new session. |
+| `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform`, e.g. to share one loaded model between components. Pass stable instances: in `useVoiceCommand`, changing any option other than `intents` creates a new session. |
 
 ## Without React: `VoiceSession`
 

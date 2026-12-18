@@ -128,7 +128,15 @@ git submodule add https://github.com/JordanLippert/hearsay-pwa.git vendor/hearsa
 }
 ```
 
-Then `bun install` at your root — Bun resolves `hearsay-pwa` as a workspace member, with no npm registry involved. Pulling a new tag in the submodule and re-running `bun install` picks up the update.
+Then `bun install` at your root — Bun resolves `hearsay-pwa` as a workspace member, with no npm registry involved.
+
+The package resolves to its compiled `dist/` folder, which isn't committed. Build it once after cloning, and again after each update:
+
+```bash
+cd vendor/hearsay-pwa && bun install && bun run build
+```
+
+Pulling a new tag in the submodule, rebuilding and re-running `bun install` at your root picks up the update.
 
 This requires your project to use Bun (or another workspace-aware package manager configured the same way) — npm/yarn/pnpm workspaces should work analogously, but only the Bun path above has been verified against this repo.
 
@@ -137,6 +145,7 @@ This requires your project to use Bun (or another workspace-aware package manage
 ```bash
 bun install
 bun test packages
+bun run build   # compiles packages/hearsay-pwa to dist/
 ```
 
 ## License

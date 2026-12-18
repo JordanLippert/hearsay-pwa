@@ -12,7 +12,8 @@ export default defineConfig({
     cwd: __dirname,
     port: 5173,
     reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
+    // The dev script compiles the package with tsc before Vite starts.
+    timeout: 120_000,
   },
   projects: [
     {

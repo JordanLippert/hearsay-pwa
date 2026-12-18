@@ -1,6 +1,6 @@
 // packages/hearsay-pwa/src/core/TranscriptionEngine.ts
 import { pipeline, read_audio } from "@huggingface/transformers";
-import { ModelLoadError } from "./errors";
+import { ModelLoadError } from "./errors.js";
 
 export interface ModelLoadProgress {
   status: string;

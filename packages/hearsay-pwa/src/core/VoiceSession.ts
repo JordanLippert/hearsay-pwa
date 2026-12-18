@@ -1,8 +1,8 @@
-import { AudioRecorder } from "./AudioRecorder";
-import { CommandMatcher } from "./CommandMatcher";
-import { TranscriptionEngine, type ModelLoadProgress } from "./TranscriptionEngine";
-import { computeWaveform } from "./Waveform";
-import type { IntentDefinition, VoiceResult } from "./types";
+import { AudioRecorder } from "./AudioRecorder.js";
+import { CommandMatcher } from "./CommandMatcher.js";
+import { TranscriptionEngine, type ModelLoadProgress } from "./TranscriptionEngine.js";
+import { computeWaveform } from "./Waveform.js";
+import type { IntentDefinition, VoiceResult } from "./types.js";
 
 export type VoiceSessionStatus = "idle" | "loading-model" | "recording" | "transcribing" | "done";
 

@@ -4,7 +4,10 @@
 
 ```bash
 bun install
+bun run build   # compiles packages/hearsay-pwa to dist/, which the demo and consumers import
 ```
+
+The demo's dev server (and so `bun run test:e2e`) rebuilds the package before it starts.
 
 ## Running tests
 

@@ -38,10 +38,92 @@ const WHISPER_SAMPLING_RATE = 16_000;
 // Tried in order: WebGPU when the browser has it, WASM as the universal fallback.
 const DEVICES = ["webgpu", "wasm"] as const;
 
+interface ModelLoad {
+  pipeline: Promise<AsrPipeline>;
+  // The onProgress of every engine waiting on this load; null once it settled.
+  listeners: Set<(p: ModelLoadProgress) => void> | null;
+}
+
+// Loaded (or loading) models, shared by every engine in this thread (the page, or a
+// worker), so a second voice screen or a remount does not load the model again.
+// Keyed by model id only: the language is a per-call option of the pipeline.
+const loads = new Map<string, ModelLoad>();
+
+function loadModel(model: string, onProgress?: (p: ModelLoadProgress) => void): Promise<AsrPipeline> {
+  let load = loads.get(model);
+  if (!load) {
+    const listeners = new Set<(p: ModelLoadProgress) => void>();
+    const entry: ModelLoad = {
+      pipeline: createPipeline(model, (p) => {
+        for (const listener of listeners) {
+          // A bug in one screen's progress UI must not fail the load for everyone.
+          try {
+            listener(p);
+          } catch (err) {
+            console.error("TranscriptionEngine: an onProgress callback threw", err);
+          }
+        }
+      }),
+      listeners,
+    };
+    loads.set(model, entry);
+    entry.pipeline.then(
+      () => {
+        entry.listeners = null;
+      },
+      () => {
+        entry.listeners = null;
+        // A failed load is forgotten, so the next load() retries.
+        if (loads.get(model) === entry) loads.delete(model);
+      },
+    );
+    load = entry;
+  }
+  if (onProgress) load.listeners?.add(onProgress);
+  return load.pipeline;
+}
+
+/**
+ * Frees a model loaded by any `TranscriptionEngine` in this thread (ONNX session, GPU
+ * buffers) and removes it from the shared cache: every engine using it must `load()`
+ * again, and its next load downloads or reads it from the browser cache from scratch.
+ * A transcription already running on the model may fail, and a `transcribe()` called
+ * afterwards throws `ModelLoadError` until `load()` runs again. Does nothing if the model
+ * is not loaded.
+ */
+export async function unloadModel(model: string): Promise<void> {
+  const load = loads.get(model);
+  if (!load) return;
+  loads.delete(model);
+  const pipeline = await load.pipeline.catch(() => null);
+  await pipeline?.dispose?.();
+}
+
+async function createPipeline(model: string, onProgress: (p: ModelLoadProgress) => void): Promise<AsrPipeline> {
+  let pipeline: Transformers["pipeline"];
+  try {
+    ({ pipeline } = await importTransformers());
+  } catch (cause) {
+    throw new ModelLoadError("Failed to load @huggingface/transformers", { cause });
+  }
+  let lastError: unknown;
+  for (const device of DEVICES) {
+    try {
+      return (await pipeline("automatic-speech-recognition", model, {
+        device,
+        progress_callback: onProgress,
+      })) as unknown as AsrPipeline;
+    } catch (cause) {
+      // WebGPU unavailable or unsupported is expected: fall through to the next device.
+      lastError = cause;
+    }
+  }
+  throw new ModelLoadError("Failed to load transcription model on webgpu or wasm", { cause: lastError });
+}
+
 export class TranscriptionEngine {
   private readonly model: string;
   private readonly language?: string;
-  private loading: Promise<AsrPipeline> | null = null;
 
   constructor(options: TranscriptionEngineOptions = {}) {
     this.model = options.model ?? "onnx-community/whisper-tiny";
@@ -49,26 +131,23 @@ export class TranscriptionEngine {
   }
 
   /**
-   * Downloads and initializes the model. Idempotent: calls made while a load is in
-   * flight, or after it succeeded, share that same load (only the first caller's
-   * `onProgress` receives events). A failed load is forgotten, so the next call retries.
+   * Downloads and initializes the model, or reuses it: every engine in this thread with
+   * the same `model` shares one load and one pipeline, whatever its language. Calls made
+   * while a load is in flight join it and receive its progress events from then on. A
+   * failed load is forgotten, so the next call retries.
    */
   async load(onProgress?: (p: ModelLoadProgress) => void): Promise<void> {
-    if (!this.loading) {
-      const loading = this.createPipeline(onProgress);
-      this.loading = loading;
-      loading.catch(() => {
-        if (this.loading === loading) this.loading = null;
-      });
-    }
-    await this.loading;
+    await loadModel(this.model, onProgress);
   }
 
   async transcribe(audio: Blob): Promise<string> {
-    if (!this.loading) {
-      throw new ModelLoadError("TranscriptionEngine.load() must be called before transcribe()");
+    const load = loads.get(this.model);
+    if (!load) {
+      throw new ModelLoadError(
+        `TranscriptionEngine: model "${this.model}" is not loaded; call load() first (it may have been unloaded)`,
+      );
     }
-    const transcriber = await this.loading;
+    const transcriber = await load.pipeline;
     const { read_audio } = await importTransformers();
     // The pipeline's WhisperFeatureExtractor requires raw PCM samples
     // (Float32Array), not the recorder's encoded Blob.
@@ -83,33 +162,11 @@ export class TranscriptionEngine {
     return output.text.trim();
   }
 
-  /** Frees the model's memory (ONNX session, GPU buffers). The next `load()` starts over. */
+  /**
+   * Unloads this engine's model with `unloadModel()`. The model is shared, so every other
+   * engine using it must `load()` it again too.
+   */
   async dispose(): Promise<void> {
-    const loading = this.loading;
-    this.loading = null;
-    const transcriber = await loading?.catch(() => null);
-    await transcriber?.dispose?.();
-  }
-
-  private async createPipeline(onProgress?: (p: ModelLoadProgress) => void): Promise<AsrPipeline> {
-    let pipeline: Transformers["pipeline"];
-    try {
-      ({ pipeline } = await importTransformers());
-    } catch (cause) {
-      throw new ModelLoadError("Failed to load @huggingface/transformers", { cause });
-    }
-    let lastError: unknown;
-    for (const device of DEVICES) {
-      try {
-        return (await pipeline("automatic-speech-recognition", this.model, {
-          device,
-          progress_callback: onProgress,
-        })) as unknown as AsrPipeline;
-      } catch (cause) {
-        // WebGPU unavailable or unsupported is expected: fall through to the next device.
-        lastError = cause;
-      }
-    }
-    throw new ModelLoadError("Failed to load transcription model on webgpu or wasm", { cause: lastError });
+    await unloadModel(this.model);
   }
 }

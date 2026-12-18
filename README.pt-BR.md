@@ -93,7 +93,7 @@ Em tela de toque ele vem com `touch-action: none`, `user-select: none` (e `-webk
 | `silenceTimeoutMs` | Modo mãos-livres, desligado por padrão: depois que o usuário falou, a gravação para sozinha após esse tanto de ms abaixo de `silenceThreshold`, com `stopReason: "silence"`. Silêncio antes da primeira palavra nunca para a gravação, então quem demora a começar não é cortado. |
 | `silenceThreshold` | Nível do microfone (`0`-`1`) acima do qual o usuário conta como falando. Padrão `0.02`: no demo, o silêncio mediu 0,005-0,011 e a fala 0,03-0,4. Aumente em lugares barulhentos. |
 | `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/pt-BR/docs/Web/API/MediaTrackConstraints) do microfone. Por padrão o microfone abre com `echoCancellation`, `noiseSuppression` e `autoGainControl` ligados e `channelCount: 1`; esta opção substitui esses padrões por inteiro (ex.: só `{ deviceId: "..." }` desliga todos). Comparado por valor, então objeto inline funciona; um valor diferente cria uma sessão nova. Ignorado quando `recorder` é passado. O `AudioRecorder` também aceita: `new AudioRecorder({ audioConstraints })`. |
-| `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos, por exemplo para compartilhar um modelo carregado entre componentes. Passe instâncias estáveis: no `useVoiceCommand`, mudar qualquer opção que não seja `intents` cria uma sessão nova. |
+| `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos pelos seus. Passe instâncias estáveis: no `useVoiceCommand`, mudar qualquer opção que não seja `intents` cria uma sessão nova. |
 
 ### Comandos mãos-livres
 
@@ -143,7 +143,7 @@ button.onpointerup = () => session.stop();
 session.dispose();
 ```
 
-`getState()` devolve os campos listados em [Retorno de `useVoiceCommand`](#retorno-de-usevoicecommand) (tudo menos os três métodos), como um objeto novo a cada mudança. `dispose()` não libera o modelo; chame `dispose()` no seu próprio `TranscriptionEngine` para isso.
+`getState()` devolve os campos listados em [Retorno de `useVoiceCommand`](#retorno-de-usevoicecommand) (tudo menos os três métodos), como um objeto novo a cada mudança. `dispose()` não libera o modelo: todo `TranscriptionEngine` da página compartilha os modelos carregados pelo id do modelo, então a próxima sessão com o mesmo `model` (outra tela de voz, ou um remount) começa sem carregá-lo de novo. Para liberá-lo, chame `unloadModel(model)` (ou `dispose()` num `TranscriptionEngine`, que faz o mesmo); toda sessão que usa esse modelo o carrega de novo no próximo `start()`.
 
 ## Instalação (ainda sem registro no npm)
 

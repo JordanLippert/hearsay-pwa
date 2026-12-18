@@ -250,3 +250,47 @@ test("setIntents() applies to the next match", async () => {
     params: { thing: "três maçãs" },
   });
 });
+
+// Runs `run` with a mic that records what it was asked for and then denies access,
+// so the real AudioRecorder can be exercised without a MediaRecorder.
+async function captureMicRequests(run: () => Promise<void>): Promise<MediaStreamConstraints[]> {
+  const requested: MediaStreamConstraints[] = [];
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    value: {
+      mediaDevices: {
+        getUserMedia: async (constraints: MediaStreamConstraints) => {
+          requested.push(constraints);
+          throw new DOMException("denied", "NotAllowedError");
+        },
+      },
+    },
+    configurable: true,
+    writable: true,
+  });
+  try {
+    await run();
+  } finally {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete (globalThis as { navigator?: unknown }).navigator;
+  }
+  return requested;
+}
+
+test("audioConstraints is forwarded to the default recorder's mic request", async () => {
+  const { session } = createSession({ recorder: undefined, audioConstraints: { deviceId: "usb-mic" } });
+
+  const requested = await captureMicRequests(() => session.start());
+
+  expect(requested).toEqual([{ audio: { deviceId: "usb-mic" } }]);
+  expect(session.getState().error?.name).toBe("MicPermissionError");
+});
+
+test("audioConstraints is ignored when a custom recorder is injected", async () => {
+  const { session, recorder } = createSession({ audioConstraints: { deviceId: "usb-mic" } });
+
+  const requested = await captureMicRequests(() => session.start());
+
+  expect(requested).toEqual([]);
+  expect(recorder.start).toHaveBeenCalledTimes(1);
+});

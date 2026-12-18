@@ -43,6 +43,8 @@ export interface VoiceSessionOptions {
   language?: string;
   /** Number of bars in `waveform`. Default 50. */
   waveformBars?: number;
+  /** Mic constraints for the default `AudioRecorder` (see `AudioRecorderOptions`). Ignored when `recorder` is given. */
+  audioConstraints?: MediaTrackConstraints;
   /** Replaces the default `AudioRecorder`. */
   recorder?: Recorder;
   /** Replaces the default `TranscriptionEngine`, e.g. to share one loaded model between sessions. */
@@ -92,7 +94,7 @@ export class VoiceSession {
   private disposed = false;
 
   constructor(options: VoiceSessionOptions) {
-    this.recorder = options.recorder ?? new AudioRecorder();
+    this.recorder = options.recorder ?? new AudioRecorder({ audioConstraints: options.audioConstraints });
     this.transcriber =
       options.transcriber ?? new TranscriptionEngine({ model: options.model, language: options.language });
     this.computeWaveform = options.computeWaveform ?? computeWaveform;

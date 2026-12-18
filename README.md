@@ -74,6 +74,7 @@ If you already have your own command-parsing logic and don't need `CommandMatche
 | `intents` | `IntentDefinition[]`. Can change between renders; the latest value is used for the next match. |
 | `model`, `language` | Whisper model id and spoken language (Whisper does not auto-detect it). |
 | `waveformBars` | Bar count of `waveform` (default `50`). |
+| `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackConstraints) for the mic. By default the mic opens with `echoCancellation`, `noiseSuppression` and `autoGainControl` on and `channelCount: 1`; this option replaces those defaults entirely (e.g. `{ deviceId: "..." }` alone turns them off). Compared by value, so an inline object is fine; a different value creates a new session. Ignored when `recorder` is given. `AudioRecorder` takes it too: `new AudioRecorder({ audioConstraints })`. |
 | `recorder`, `transcriber`, `computeWaveform` | Replace the built-in `AudioRecorder`, `TranscriptionEngine` or `computeWaveform`, e.g. to share one loaded model between components. Pass stable instances: changing `model`, `language`, `waveformBars` or any of these creates a new session. |
 
 ## Without React: `VoiceSession`

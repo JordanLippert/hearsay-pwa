@@ -255,3 +255,27 @@ test("a level-monitoring AudioContext that starts suspended is resumed", async (
   expect(FakeAudioContext.instances[0].state).toBe("running");
   await recorder.stop();
 });
+
+test("start() opens the mic with echo cancellation, noise suppression, auto gain and mono", async () => {
+  const requested: MediaStreamConstraints[] = [];
+  installFakes(async (constraints) => {
+    requested.push(constraints);
+    return { id: "fake-stream", getTracks: () => [] };
+  });
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
+  await new AudioRecorder().start();
+  expect(requested).toEqual([
+    { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } },
+  ]);
+});
+
+test("audioConstraints replaces the default constraints entirely", async () => {
+  const requested: MediaStreamConstraints[] = [];
+  installFakes(async (constraints) => {
+    requested.push(constraints);
+    return { id: "fake-stream", getTracks: () => [] };
+  });
+  const { AudioRecorder } = await import(`../../src/core/AudioRecorder?t=${Date.now()}`);
+  await new AudioRecorder({ audioConstraints: { deviceId: "usb-mic", echoCancellation: false } }).start();
+  expect(requested).toEqual([{ audio: { deviceId: "usb-mic", echoCancellation: false } }]);
+});

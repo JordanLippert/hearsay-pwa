@@ -74,6 +74,7 @@ Se você já tem sua própria lógica de parsing de comandos e não precisa do `
 | `intents` | `IntentDefinition[]`. Pode mudar entre renders; o valor mais recente vale para o próximo reconhecimento. |
 | `model`, `language` | Id do modelo Whisper e idioma falado (o Whisper não detecta sozinho). |
 | `waveformBars` | Quantidade de barras de `waveform` (padrão `50`). |
+| `audioConstraints` | [`MediaTrackConstraints`](https://developer.mozilla.org/pt-BR/docs/Web/API/MediaTrackConstraints) do microfone. Por padrão o microfone abre com `echoCancellation`, `noiseSuppression` e `autoGainControl` ligados e `channelCount: 1`; esta opção substitui esses padrões por inteiro (ex.: só `{ deviceId: "..." }` desliga todos). Comparado por valor, então objeto inline funciona; um valor diferente cria uma sessão nova. Ignorado quando `recorder` é passado. O `AudioRecorder` também aceita: `new AudioRecorder({ audioConstraints })`. |
 | `recorder`, `transcriber`, `computeWaveform` | Substituem o `AudioRecorder`, o `TranscriptionEngine` ou o `computeWaveform` embutidos, por exemplo para compartilhar um modelo carregado entre componentes. Passe instâncias estáveis: mudar `model`, `language`, `waveformBars` ou qualquer um destes cria uma sessão nova. |
 
 ## Sem React: `VoiceSession`

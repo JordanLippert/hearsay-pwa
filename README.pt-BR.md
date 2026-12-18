@@ -39,6 +39,16 @@ function ShoppingList() {
 
 `status` é um de `"idle" | "loading-model" | "recording" | "transcribing" | "done"`. A primeira chamada de `start()` baixa/inicializa o modelo (pode levar 10–60s+ com cache frio) antes do microfone abrir — `"loading-model"` cobre essa janela pra UI mostrar um estado distinto em vez de um falso "gravando". Chamar `stop()`/`cancel()` durante `"loading-model"` é seguro: o status volta para `"idle"` na hora, um `console.warn` é logado e o mic nunca abre depois que o carregamento termina. `cancel()` também descarta uma gravação ou transcrição em andamento.
 
+### Como os comandos são reconhecidos
+
+Os `patterns` de cada intent são testados na ordem em que foram declarados, e o primeiro que casar vence. Um placeholder `{nome}` captura o texto em `params.nome`.
+
+- Maiúsculas e acentos são ignorados dos dois lados: o pattern `proxima musica` casa com "Próxima música".
+- Espaços e pontuação de frase (`. , ; : ! ? ¿ ¡ …` e travessões) no começo e no fim são ignorados, no pattern também: "Adicionar três maçãs." casa com `adicionar {item}` com `item: "três maçãs"`. O resto é mantido, no meio e nas bordas: "adicionar arroz, feijão" dá `item: "arroz, feijão"`, e "volume 50%" dá `"50%"`.
+- Os params são recortados da transcrição original, então mantêm os acentos e as maiúsculas dela.
+- `text` é sempre a transcrição crua. Uma transcrição só com pontuação vira `no_speech`.
+- Não há reconhecimento aproximado: uma palavra que o Whisper ouvir diferente não casa.
+
 ### Só o texto transcrito, sem correspondência de intents
 
 Se você já tem sua própria lógica de parsing de comandos e não precisa do `CommandMatcher`, passe `intents: []` — todo resultado volta como `{ status: "no_match", text }` (ou `"no_speech"` pra silêncio), e `.text` continua com a transcrição bruta.

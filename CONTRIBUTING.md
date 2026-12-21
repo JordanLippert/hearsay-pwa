@@ -90,6 +90,23 @@ flag serves the demo over HTTPS and prints the page's console in the terminal:
   `silenceThreshold` should sit for that phone.
 - On iPhone, the recording's `audioBlob.type` is `audio/mp4`.
 
+### Installing the demo and using it offline
+
+The dev server has no service worker, so test this on the production build:
+`bun run --cwd e2e/demo preview:pwa` builds the package and the demo and serves
+them at `http://localhost:4173`.
+
+- **Android over USB**: forward the port with `adb reverse tcp:4173 tcp:4173`,
+  open `http://localhost:4173` in Chrome, wait for the model bar to reach 100%,
+  and install the app from Chrome's menu (**Add to Home screen** or **Install
+  app**). Open the installed app once while online, then turn on airplane mode,
+  close and reopen it, and say a command: it should be transcribed and matched.
+- **Desktop Chrome**: open `http://localhost:4173`, wait for the model, then tick
+  **Offline** in DevTools › Network, reload, and hold the button.
+- **iPhone over Wi-Fi** cannot test this: browsers do not register a service
+  worker on a page served with an untrusted certificate, such as the
+  self-signed one of `dev:device`.
+
 ## Commit messages
 
 This repo uses [Conventional Commits](https://www.conventionalcommits.org/)

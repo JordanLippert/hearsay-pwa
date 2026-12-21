@@ -19,12 +19,20 @@ export function App() {
   const [handsFree, setHandsFree] = useState(false);
   const { start, stop, status, result, error, loadProgress, level, audioBlob, stopReason } = useVoiceCommand({
     transcriber,
+    // Start downloading the model on page load, so the first press does not wait.
+    preload: true,
     silenceTimeoutMs: handsFree ? 1500 : undefined,
     intents: [
       { intent: "add_item", patterns: ["adicionar {item}", "add {item}"] },
       { intent: "remove_item", patterns: ["remover {item}", "remove {item}"] },
     ],
   });
+  // transformers.js reports each file, then their total; keep the last total.
+  const [modelPercent, setModelPercent] = useState(0);
+  useEffect(() => {
+    if (loadProgress?.status === "progress_total") setModelPercent(Math.round(loadProgress.progress ?? 0));
+    else if (loadProgress?.status === "ready") setModelPercent(100);
+  }, [loadProgress]);
   const [locked, setLocked] = useState(false);
   const recorded = audioBlob ? `recorded ${audioBlob.type || "(no type)"}, ${audioBlob.size} bytes` : "";
 
@@ -69,6 +77,9 @@ export function App() {
       </label>
       <meter data-testid="level" min={0} max={1} value={level} />
       <p data-testid="voice-result">{result ? JSON.stringify(result) : status}</p>
+      <p>
+        Model <progress data-testid="load-progress" max={100} value={modelPercent} /> {modelPercent}%
+      </p>
       <p data-testid="load-status">{loadProgress?.status ?? ""}</p>
       <p data-testid="audio-type">{recorded}</p>
       <p data-testid="stop-reason">{stopReason ? `stopped by: ${stopReason}` : ""}</p>

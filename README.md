@@ -1,5 +1,7 @@
 # hearsay-pwa
 
+[![npm](https://img.shields.io/npm/v/hearsay-pwa)](https://www.npmjs.com/package/hearsay-pwa)
+
 🇺🇸 English | [🇧🇷 Português](README.pt-BR.md)
 
 Client-side, cross-browser speech-to-text and voice-command matching for PWAs — no native `SpeechRecognition` API dependency, works the same in iOS Safari, Android Chrome, and desktop.

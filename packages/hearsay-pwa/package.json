@@ -4,6 +4,21 @@
   "description": "Client-side speech-to-text and voice-command matching for PWAs, powered by Whisper.",
   "type": "module",
   "license": "MIT",
+  "keywords": [
+    "speech-to-text",
+    "voice-commands",
+    "whisper",
+    "pwa",
+    "offline",
+    "react"
+  ],
+  "homepage": "https://github.com/JordanLippert/hearsay-pwa#readme",
+  "bugs": "https://github.com/JordanLippert/hearsay-pwa/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JordanLippert/hearsay-pwa.git",
+    "directory": "packages/hearsay-pwa"
+  },
   "main": "./dist/core/index.js",
   "types": "./dist/core/index.d.ts",
   "exports": {

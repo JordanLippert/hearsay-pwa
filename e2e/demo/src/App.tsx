@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
+import { createWorkerTranscriber } from "hearsay-pwa";
 import { useVoiceCommand, VoiceButton } from "hearsay-pwa/react";
+
+// Whisper runs in a Web Worker, so the page (level meter included) stays responsive
+// while the model loads and transcribes. Created once, outside the component: the hook
+// replaces its session whenever it gets a different transcriber.
+const transcriber = createWorkerTranscriber(
+  new Worker(new URL("./voice.worker.ts", import.meta.url), { type: "module" }),
+  { model: "onnx-community/whisper-tiny", language: "portuguese" },
+);
 
 // Minimal illustrative integration (a "Pracomprá"-style shopping list) used as the
 // E2E harness target — see e2e/voice-flow.spec.ts and e2e/fixtures/README.md.
@@ -9,8 +18,7 @@ export function App() {
   // Off by default: the E2E holds the button through pauses in its fixture audio.
   const [handsFree, setHandsFree] = useState(false);
   const { start, stop, status, result, error, loadProgress, level, audioBlob, stopReason } = useVoiceCommand({
-    model: "onnx-community/whisper-tiny",
-    language: "portuguese",
+    transcriber,
     silenceTimeoutMs: handsFree ? 1500 : undefined,
     intents: [
       { intent: "add_item", patterns: ["adicionar {item}", "add {item}"] },

@@ -11,4 +11,7 @@ const deviceTest = process.env.DEVICE_TEST === "1";
 export default defineConfig({
   plugins: [react(), ...(deviceTest ? [basicSsl(), logRelay()] : [])],
   server: deviceTest ? { host: true } : {},
+  // The worker loads @huggingface/transformers on demand, which needs an ES module
+  // worker: Vite's default "iife" format cannot split code.
+  worker: { format: "es" },
 });

@@ -6,10 +6,20 @@ Client-side, cross-browser speech-to-text and voice-command matching for PWAs �
 
 ## Package
 
-One package, `hearsay-pwa`, with two entry points:
+One package, `hearsay-pwa`, with three entry points:
 
 - `hearsay-pwa` — framework-agnostic `VoiceSession` (the whole record → transcribe → match loop), plus the recorder, Whisper transcription engine and command matcher it is built from.
 - `hearsay-pwa/react` — `useVoiceCommand` hook + headless `<VoiceButton />`. React is an optional peer dependency: apps that don't use this entry don't need it.
+- `hearsay-pwa/worker` — import it from a Web Worker to run Whisper off the main thread (see [Transcribing in a Web Worker](#transcribing-in-a-web-worker)).
+
+## Installing
+
+```bash
+npm install hearsay-pwa
+# or: bun add hearsay-pwa, pnpm add hearsay-pwa, yarn add hearsay-pwa
+```
+
+To use `hearsay-pwa/react`, install `react` 18 or 19 as well; the other entries do not need it.
 
 ## Quickstart (React)
 
@@ -206,44 +216,6 @@ session.dispose();
 ```
 
 `getState()` returns the fields listed in [`useVoiceCommand` return values](#usevoicecommand-return-values) (everything except the three methods), as a new object on every change. `dispose()` does not free the model: every `TranscriptionEngine` in the page shares loaded models by model id, so the next session with the same `model` (another voice screen, or a remount) starts without loading it again. To free it, call `unloadModel(model)` (or `dispose()` on a `TranscriptionEngine`, which does the same); every session using that model loads it again on its next `start()`.
-
-## Installing (no npm registry yet)
-
-The package isn't published to npm yet — releases are git tags + GitHub Releases only (see [CONTRIBUTING.md](CONTRIBUTING.md)). `bun add github:JordanLippert/hearsay-pwa` (or the npm/yarn/pnpm equivalent) won't work: Git installers always pull the **repo root**'s `package.json`, which is `private` and isn't a package on its own — there's no way to point one at the `packages/hearsay-pwa` subfolder.
-
-The supported way to consume it (verified working with Bun): clone this repo as a sibling/submodule of your project, and add its `packages/*` to **your own** `workspaces` array so `hearsay-pwa` becomes a real member of your Bun workspace.
-
-```jsonc
-// your-app/package.json (root)
-{
-  "name": "your-app",
-  "workspaces": ["app", "vendor/hearsay-pwa/packages/*"]
-}
-```
-
-```bash
-git submodule add https://github.com/JordanLippert/hearsay-pwa.git vendor/hearsay-pwa
-# or: git clone https://github.com/JordanLippert/hearsay-pwa.git vendor/hearsay-pwa
-```
-
-```jsonc
-// app/package.json
-{
-  "dependencies": { "hearsay-pwa": "workspace:*" }
-}
-```
-
-Then `bun install` at your root — Bun resolves `hearsay-pwa` as a workspace member, with no npm registry involved.
-
-The package resolves to its compiled `dist/` folder, which isn't committed. Build it once after cloning, and again after each update:
-
-```bash
-cd vendor/hearsay-pwa && bun install && bun run build
-```
-
-Pulling a new tag in the submodule, rebuilding and re-running `bun install` at your root picks up the update.
-
-This requires your project to use Bun (or another workspace-aware package manager configured the same way) — npm/yarn/pnpm workspaces should work analogously, but only the Bun path above has been verified against this repo.
 
 ## Development
 

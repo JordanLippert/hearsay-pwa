@@ -37,3 +37,7 @@ jobs:
       - run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # `npm version` treats the package as a workspace of the repo root and then
+          # reloads the whole tree, which fails on the demo's `workspace:*` (a Bun-only
+          # protocol). Only the package's own version needs to change.
+          npm_config_workspaces_update: "false"

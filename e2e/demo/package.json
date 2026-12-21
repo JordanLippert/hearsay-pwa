@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "bun run --cwd ../../packages/hearsay-pwa build && vite --port 5173 --strictPort",
-    "dev:device": "bun run --cwd ../../packages/hearsay-pwa build && DEVICE_TEST=1 vite --port 5173 --strictPort"
+    "dev:device": "bun run --cwd ../../packages/hearsay-pwa build && DEVICE_TEST=1 vite --port 5173 --strictPort",
+    "preview:pwa": "bun run --cwd ../../packages/hearsay-pwa build && vite build && vite preview --port 4173 --strictPort"
   },
   "dependencies": {
     "hearsay-pwa": "workspace:*",
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.4.6"
+    "vite": "^6.4.6",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

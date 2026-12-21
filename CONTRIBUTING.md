@@ -118,6 +118,22 @@ so the prefix matters:
 - `feat:` → minor release
 - `feat!:` or a `BREAKING CHANGE:` footer → major release
 
+## Releases
+
+Merging to `main` runs `.github/workflows/release.yml`. semantic-release reads the
+commits since the last tag, picks the next version, tags it, publishes
+`packages/hearsay-pwa` to npm and writes a GitHub Release.
+
+Publishing uses npm trusted publishing: the job signs in with a GitHub OIDC token
+(`id-token: write`), so no npm token is stored anywhere, and npm attaches
+provenance to every version. The workflow file is registered as the package's
+trusted publisher on npmjs.com, so renaming or moving it breaks publishing until
+that registration is updated. Commits that do not release (`docs:`, `ci:`,
+`chore:`, ...) still run the job, which then only checks that it can sign in.
+
+The `version` in `packages/hearsay-pwa/package.json` is not kept up to date in git:
+semantic-release sets it in CI right before publishing.
+
 ## Branches and PRs
 
 `main` is protected: changes land via pull request, and the `unit` status
